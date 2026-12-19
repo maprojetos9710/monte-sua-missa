@@ -6,7 +6,7 @@
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fbfafc",
+  "background_color": "#f7f0e1",
   "theme_color": "#5b2a86",
   "share_target": {"action": "./index.html", "method": "GET", "params": {"title": "title", "text": "text", "url": "url"}},
   "icons": [
