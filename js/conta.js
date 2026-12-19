@@ -8,8 +8,8 @@
   const nome = u => (u.user_metadata && (u.user_metadata.name || u.user_metadata.full_name)) || u.email || "Conta";
   function mostrar(sessao) {
     const u = sessao && sessao.user;
-    botao.textContent = u ? "Sair (" + nome(u).split(" ")[0] + ")" : "Entrar com Google";
-    botao.setAttribute("aria-label", u ? "Sair da conta Google" : "Entrar com Google (opcional)");
+    botao.textContent = u ? "Sair (" + nome(u).split(" ")[0] + ")" : "Login";
+    botao.setAttribute("aria-label", u ? "Sair da conta Google" : "Login com Google (opcional)");
     botao.dataset.logado = u ? "1" : "";
   }
   botao.onclick = async () => {
