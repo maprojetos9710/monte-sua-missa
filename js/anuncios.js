@@ -32,7 +32,7 @@ const Anuncios = (function () {
   function aviso() {
     if (decidido()) return;
     const raiz = location.pathname.replace(/[^/]*$/, "").replace(/(missa|canto)\/[^/]*\/$/, "");
-    const b = document.createElement("div"); b.className = "cookies"; b.setAttribute("role", "dialog");
+    const b = document.createElement("div"); b.className = "cookies"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", "Aviso de cookies");
     b.innerHTML = `<p>Usamos cookies para anúncios e para lembrar suas preferências. Veja a <a href="${raiz}privacidade.html">Política de Privacidade</a>.</p>
       <div><button type="button" data-r="nao">Recusar</button><button type="button" data-r="sim" class="sim">Aceitar</button></div>`;
     b.addEventListener("click", e => {
