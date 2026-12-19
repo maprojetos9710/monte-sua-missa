@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Monte Sua Missa</title></head>
+<body><p>Abrindo… <a id="v" href="/">voltar ao início</a></p>
+<script>
+// Missa criada há pouco ainda não tem página estática: abre pelo app.
+var m = location.pathname.match(/^(.*\/)missa\/([a-z0-9]+)\/?$/);
+if (m) location.replace(m[1] + "#/missa/" + m[2]); else document.getElementById("v").href = "./";
+</script></body></html>

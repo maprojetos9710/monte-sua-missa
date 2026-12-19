@@ -1,0 +1,27 @@
+name: Gerar páginas estáticas
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: paginas
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Gerar missa/, canto/, sitemap.xml e robots.txt
+        env:
+          # Troque pelo domínio próprio quando for apontado (etapa 9)
+          SITE_URL: https://montesuamissa.com.br
+        run: node scripts/gerar.js
+      - name: Publicar mudanças
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A missa canto sitemap.xml robots.txt
+          git diff --cached --quiet || (git commit -m "Atualiza páginas estáticas" && git push)

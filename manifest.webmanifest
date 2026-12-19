@@ -1,0 +1,16 @@
+{
+  "name": "Monte Sua Missa",
+  "short_name": "Monte Missa",
+  "description": "Monte o repertório da missa e abra as cifras.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfafc",
+  "theme_color": "#5b2a86",
+  "share_target": {"action": "./index.html", "method": "GET", "params": {"title": "title", "text": "text", "url": "url"}},
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

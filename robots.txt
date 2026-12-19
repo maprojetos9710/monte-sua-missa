@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://montesuamissa.com.br/sitemap.xml

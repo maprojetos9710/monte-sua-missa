@@ -1,0 +1,97 @@
+// Cadastro e lista de cantos. Guarda só o link do Cifra Club (nunca letra nem cifra).
+const Cantos = (function () {
+  const MOMENTOS = { entrada: "Entrada", penitencial: "Ato penitencial", gloria: "Glória", salmo: "Salmo", aclamacao: "Aclamação",
+    ofertorio: "Ofertório", santo: "Santo", cordeiro: "Cordeiro", comunhao: "Comunhão", acao: "Ação de graças", final: "Final" };
+  const TEMPOS = { advento: "Advento", natal: "Natal", comum: "Tempo Comum", quaresma: "Quaresma", pascoa: "Páscoa", qualquer: "Qualquer tempo" };
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Aceita só links do Cifra Club e tira parâmetros, para evitar canto repetido.
+  function normalizar(texto) {
+    const m = String(texto || "").match(/https?:\/\/(?:www\.)?cifraclub\.com\.br\/[^\s]*/i);
+    if (!m) return null;
+    try {
+      const u = new URL(m[0]);
+      const caminho = u.pathname.replace(/\/+$/, "");
+      if (caminho.split("/").filter(Boolean).length < 2) return null; // precisa de artista/música
+      return "https://www.cifraclub.com.br" + caminho.toLowerCase() + "/";
+    } catch (e) { return null; }
+  }
+  const buscaUrl = t => "https://www.cifraclub.com.br/?q=" + encodeURIComponent(t);
+  const caixas = (nome, lista, marcados) => Object.entries(lista).map(([k, v]) =>
+    `<label class="chip"><input type="checkbox" name="${nome}" value="${k}"${marcados.includes(k) ? " checked" : ""}><span>${v}</span></label>`).join("");
+
+  function pagina() {
+    const t = Liturgia.info(new Date()).tempo;
+    setTimeout(() => iniciar(t), 0);
+    const link = window.LINK_COMPARTILHADO || ""; window.LINK_COMPARTILHADO = "";
+    return `<div class="cartao"><h2>Novo canto</h2>
+      <form id="form-canto" novalidate>
+        <label>Título<input name="titulo" required autocomplete="off"></label>
+        <label>Autor (opcional)<input name="autor" autocomplete="off"></label>
+        <button type="button" class="botao sec" id="buscar">Buscar no Cifra Club</button>
+        <label>Link do Cifra Club<input name="link" inputmode="url" placeholder="Cole o link aqui" value="${esc(link)}" required></label>
+        <fieldset><legend>Momento da missa</legend><div class="chips">${caixas("momento", MOMENTOS, [])}</div></fieldset>
+        <fieldset><legend>Tempo litúrgico</legend><div class="chips">${caixas("tempo", TEMPOS, [t])}</div></fieldset>
+        <label>Tom (opcional)<input name="tom" maxlength="6" placeholder="Ex.: G"></label>
+        <button class="botao" type="submit">Salvar canto</button>
+        <p id="msg" class="msg" role="status"></p>
+      </form></div>
+      <div class="cartao"><h2>Cantos cadastrados</h2>
+        <div class="chips"><label class="chip"><input type="checkbox" id="so-tempo" checked><span>Só deste tempo (${esc(TEMPOS[t])})</span></label></div>
+        <select id="filtro-momento"><option value="">Todos os momentos</option>${Object.entries(MOMENTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+        <div id="lista"></div></div>`;
+  }
+
+  let todos = [];
+  function iniciar(tempo) {
+    const f = document.getElementById("form-canto");
+    if (!f) return;
+    f.buscar.onclick = () => {
+      const q = f.titulo.value.trim();
+      if (!q) return mensagem("Digite o título para buscar.", true);
+      window.open(buscaUrl(q + " " + f.autor.value.trim()), "_blank", "noopener");
+    };
+    f.onsubmit = e => { e.preventDefault(); salvar(f); };
+    document.getElementById("so-tempo").onchange = () => desenhar(tempo);
+    document.getElementById("filtro-momento").onchange = () => desenhar(tempo);
+    carregar(tempo);
+  }
+  function mensagem(t, erro) { const m = document.getElementById("msg"); if (m) { m.textContent = t; m.className = "msg " + (erro ? "erro" : "ok"); } }
+
+  async function salvar(f) {
+    if (!db) return mensagem("Banco não configurado (js/config.js).", true);
+    const titulo = f.titulo.value.trim(), link = normalizar(f.link.value);
+    const momentos = [...f.querySelectorAll("[name=momento]:checked")].map(i => i.value);
+    const tempos = [...f.querySelectorAll("[name=tempo]:checked")].map(i => i.value);
+    if (!titulo) return mensagem("Falta o título.", true);
+    if (!link) return mensagem("O link precisa ser de uma música do Cifra Club (cifraclub.com.br/artista/musica).", true);
+    if (!momentos.length) return mensagem("Escolha ao menos um momento da missa.", true);
+    if (!tempos.length) return mensagem("Escolha ao menos um tempo litúrgico.", true);
+    const { error } = await db.from("cantos").insert({ titulo, autor: f.autor.value.trim() || null, link_cifraclub: link,
+      momentos, tempos, tom: f.tom.value.trim() || null });
+    if (error) return mensagem(error.code === "23505" ? "Esse canto já está cadastrado." : "Não foi possível salvar. Tente de novo.", true);
+    mensagem("Canto salvo!");
+    f.titulo.value = f.autor.value = f.link.value = f.tom.value = "";
+    f.querySelectorAll("[name=momento]").forEach(i => i.checked = false);
+    carregar(Liturgia.info(new Date()).tempo);
+  }
+
+  async function carregar(tempo) {
+    const el = document.getElementById("lista");
+    if (!db) { el.innerHTML = '<p class="aviso">Banco não configurado.</p>'; return; }
+    el.textContent = "Carregando…";
+    const { data, error } = await db.from("cantos").select("*").order("titulo");
+    if (error) { el.innerHTML = '<p class="aviso">Não foi possível carregar os cantos.</p>'; return; }
+    todos = data; desenhar(tempo);
+  }
+  function desenhar(tempo) {
+    const el = document.getElementById("lista"); if (!el) return;
+    const soTempo = document.getElementById("so-tempo").checked, mom = document.getElementById("filtro-momento").value;
+    const l = todos.filter(c => (!soTempo || c.tempos.includes(tempo) || c.tempos.includes("qualquer")) && (!mom || c.momentos.includes(mom)));
+    el.innerHTML = l.length ? l.map(c => `<div class="canto"><div><b>${esc(c.titulo)}</b>${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}
+      <small>${esc(c.autor || "")}${c.autor ? " · " : ""}${c.momentos.map(m => MOMENTOS[m] || m).join(", ")}</small></div>
+      <a class="abrir" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener">Cifra</a></div>`).join("")
+      : '<p class="vazio">Nenhum canto encontrado.</p>';
+  }
+  return { pagina, normalizar, MOMENTOS, TEMPOS };
+})();
