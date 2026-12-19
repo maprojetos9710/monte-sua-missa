@@ -166,3 +166,10 @@ a.item:active{background:var(--cor-clara)}
 .item small a{text-decoration:underline;text-decoration-color:var(--ouro)}
 .leituras li:first-child{border-top:0}
 .itens+.anuncio,.cartao+.botao.grande{margin-top:28px}
+
+/* Montar: data e leituras */
+.data-info{margin:2px 0 6px;font:500 1.15rem var(--serifa);color:var(--cor-escura)}
+.data-info::first-letter{text-transform:uppercase}
+.cartao .leituras{margin-top:6px}
+.cartao .leituras li:first-child{border-top:1px solid var(--borda)}
+.leituras .vazio{display:block;border-top:0}
