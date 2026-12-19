@@ -1,9 +1,13 @@
 const rotas = {
-  "/": () => { setTimeout(carregarLeituras, 0); setTimeout(carregarInicio, 0); const i = Liturgia.info(new Date());
-    return Anuncios.slot("topo") + `<div class="cartao liturgia cor-${i.cor}"><p class="tempo">${i.tempoNome} · Ano ${i.anoDomingo}${i.domingo ? "" : " · Semana " + i.anoSemana}</p>
-    <h2>${i.nome}</h2><div id="leituras"></div></div>
-    <div class="cartao"><h2>Últimas missas</h2><div id="ultimas"><p>Carregando…</p></div><a class="botao" href="#/montar">Montar minha missa</a></div>
-    <div class="cartao"><h2>Top cantos do fim de semana</h2><div id="top"><p>Carregando…</p></div></div>
+  "/": () => { setTimeout(carregarLeituras, 0); setTimeout(carregarInicio, 0); const hoje = new Date(), i = Liturgia.info(hoje);
+    const prox = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + (7 - hoje.getDay()) % 7), d = Liturgia.info(prox);
+    return `<section class="hero"><p class="eyebrow">${d.tempoNome} · Ano ${d.anoDomingo} · ${hoje.getDay() === 0 ? "hoje" : "próximo domingo"}</p>
+    <h2>${d.nome}</h2><p class="sub">${prox.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })} · hoje: ${i.nome}</p></section>
+    <div class="cartao leituras-card"><p class="eyebrow">Leituras de hoje</p><div id="leituras"></div></div>
+    <a class="botao grande" href="#/montar">Montar minha missa</a>
+    ${Anuncios.slot("topo")}
+    <div class="secao"><h2>Últimas missas</h2></div><div id="ultimas" class="itens"><p class="vazio">Carregando…</p></div>
+    <div class="secao"><h2>Cantos em alta</h2><p>Os mais usados neste fim de semana</p></div><div id="top" class="itens"><p class="vazio">Carregando…</p></div>
     ${Anuncios.slot("rodape")}
     ${db ? "" : '<p class="aviso">Banco ainda não configurado: preencha js/config.js.</p>'}`; },
   "/cantos": () => Cantos.pagina(),
@@ -13,7 +17,7 @@ rotas["/missa"] = () => Missa.ver(location.hash.split("/")[2] || "");
 async function carregarLeituras() {
   const l = await Liturgia.leituras(new Date()), el = document.getElementById("leituras");
   if (!l || !el) return;
-  const li = (t, v) => v ? `<li><b>${t}:</b> ${v}</li>` : "";
+  const li = (t, v) => v ? `<li><span>${t}</span><b>${v}</b></li>` : "";
   el.innerHTML = `<ul class="leituras">${li("1ª leitura", l.primeira)}${li("Salmo", l.salmo)}${li("2ª leitura", l.segunda)}${li("Evangelho", l.evangelho)}</ul>`;
 }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,7 +27,8 @@ async function carregarInicio() {
   try {
     const { data: ms, error } = await db.from("missas").select("nome,grupo,cidade,slug,data").order("criado_em", { ascending: false }).limit(8);
     if (error) throw error;
-    if (u) u.innerHTML = ms.length ? `<ul class="lista">${ms.map(m => `<li><a href="#/missa/${esc(m.slug)}"><b>${esc(m.nome)}</b><br><small>${esc([m.grupo, m.cidade].filter(Boolean).join(" · "))}</small></a></li>`).join("")}</ul>` : "<p>Nenhuma missa ainda. Seja o primeiro!</p>";
+    if (u) u.innerHTML = ms.length ? ms.map(m => { const p = String(m.data || "").split("-"), mes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][p[1] - 1];
+      return `<a class="item" href="#/missa/${esc(m.slug)}"><span class="data">${mes ? `${+p[2]}<small>${mes}</small>` : "✠"}</span><span class="info"><b>${esc(m.nome)}</b><small>${esc([m.grupo, m.cidade].filter(Boolean).join(" · "))}</small></span><span class="seta" aria-hidden="true">›</span></a>`; }).join("") : "<p>Nenhuma missa ainda. Seja o primeiro!</p>";
     // fim de semana litúrgico: desde o sábado mais recente
     const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7));
     const ini = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -33,9 +38,9 @@ async function carregarInicio() {
     mc.forEach(x => { if (!x.cantos) return; const k = x.momento, c = (cont[k] = cont[k] || {}); const id = x.cantos.link_cifraclub; (c[id] = c[id] || { ...x.cantos, n: 0 }).n++; });
     const M = Cantos.MOMENTOS, html = Object.keys(M).filter(k => cont[k]).map(k => {
       const top = Object.values(cont[k]).sort((a, b) => b.n - a.n)[0];
-      return `<li><small>${esc(M[k])}</small><br><a href="${esc(top.link_cifraclub)}" target="_blank" rel="noopener"><b>${esc(top.titulo)}</b></a> <small>(${top.n}×)</small></li>`;
+      return `<div class="item"><span class="info"><small class="rotulo">${esc(M[k])}</small><b>${esc(top.titulo)}</b><small>usado ${top.n}×</small></span><a class="redondo" href="${esc(top.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(top.titulo)}">↗</a></div>`;
     }).join("");
-    if (t) t.innerHTML = html ? `<ul class="lista">${html}</ul>` : "<p>Ainda sem missas neste fim de semana.</p>";
+    if (t) t.innerHTML = html || '<p class="vazio">Ainda sem missas neste fim de semana.</p>';
   } catch (e) { if (u) u.innerHTML = "<p>Não foi possível carregar agora.</p>"; if (t) t.innerHTML = ""; }
 }
 // Compartilhar do Chrome (Web Share Target): o link chega em ?url= ou ?text=

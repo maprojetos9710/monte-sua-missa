@@ -11,17 +11,19 @@ const Missa = (function () {
   function montar() {
     const info = Liturgia.info(new Date()); tempo = info.tempo;
     setTimeout(iniciar, 0);
-    return `<div class="cartao"><h2>Montar a missa</h2>
-      <p class="tempo">${esc(info.nome)}</p>
+    return `<section class="hero leve"><p class="eyebrow">${esc(info.tempoNome)} · Ano ${info.anoDomingo}</p><h2>Montar a missa</h2><p class="sub">${esc(info.nome)}</p></section>
       <form id="form-missa" novalidate>
-        <div id="momentos">Carregando cantos…</div>
+        <div class="secao"><h2>Cantos</h2><p>Escolha um canto para cada momento</p></div>
+        <div id="momentos" class="campos"><p class="vazio">Carregando cantos…</p></div>
+        <div class="secao"><h2>Sobre a missa</h2><p>Aparece na página pública</p></div>
+        <div class="cartao campos-form">
         <label>Seu nome<input name="nome" required autocomplete="name"></label>
         <label>Grupo (opcional)<input name="grupo" autocomplete="off"></label>
         <label>Ministério (opcional)<input name="ministerio" autocomplete="off" placeholder="Ex.: Ministério de Música"></label>
-        <label>Cidade<input name="cidade" autocomplete="address-level2"></label>
-        <button class="botao" type="submit">Salvar missa</button>
+        <label>Cidade<input name="cidade" autocomplete="address-level2"></label></div>
+        <button class="botao grande" type="submit">Salvar missa</button>
         <p id="msg" class="msg" role="status"></p>
-      </form><div id="pronta"></div></div>`;
+      </form><div id="pronta" class="cartao pronta"></div>`;
   }
   async function iniciar() {
     const f = document.getElementById("form-missa"); if (!f) return;
@@ -62,7 +64,7 @@ const Missa = (function () {
   // Página pública = modo missa: um botão grande por momento.
   function ver(slug) {
     setTimeout(() => carregarMissa(slug), 0);
-    return `<div class="cartao" id="missa-pub">Carregando…</div>`;
+    return `<div id="missa-pub"><p class="vazio">Carregando…</p></div>`;
   }
   async function buscar(slug) {
     const chave = "msm-missa-" + slug;
@@ -88,10 +90,12 @@ const Missa = (function () {
     const chaveT = "msm-tocou-" + slug;
     let tocou = []; try { tocou = JSON.parse(localStorage.getItem(chaveT)) || []; } catch (e) {}
     let aberto = null;
-    el.innerHTML = `<h2>Missa de ${esc(data.nome)}</h2><p class="tempo">${quem}</p><div class="modo">` + itens.map((i, n) =>
+    const corT = { advento: "roxo", quaresma: "roxo", natal: "branco", pascoa: "branco", comum: "verde" }[t] || "verde";
+    el.innerHTML = `<section class="hero leve cor-${corT}"><p class="eyebrow">Modo missa · ${esc(Cantos.TEMPOS[t] || "")}</p><h2>Missa de ${esc(data.nome)}</h2>${quem ? `<p class="sub">${quem}</p>` : ""}</section><div class="modo">` + itens.map((i, n) =>
       `<a class="mbtn" data-n="${n}" href="${esc(i.cantos.link_cifraclub)}" target="_blank" rel="noopener">
-        <small>${esc(nomeMomento(i.momento, t))}</small>
-        <b>${esc(i.cantos.titulo)}${i.cantos.tom ? ` · tom ${esc(i.cantos.tom)}` : ""}</b></a>`).join("") +
+        <span class="num" aria-hidden="true">${n + 1}</span>
+        <span class="txt"><small>${esc(nomeMomento(i.momento, t))}</small>
+        <b>${esc(i.cantos.titulo)}${i.cantos.tom ? ` · tom ${esc(i.cantos.tom)}` : ""}</b></span><span class="go" aria-hidden="true">↗</span></a>`).join("") +
       `</div><button class="botao sec" id="recomecar" type="button">Recomeçar</button><div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;
     Anuncios.ativar();
     const bt = [...el.querySelectorAll(".mbtn")];

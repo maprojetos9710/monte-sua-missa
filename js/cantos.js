@@ -24,7 +24,8 @@ const Cantos = (function () {
     const t = Liturgia.info(new Date()).tempo;
     setTimeout(() => iniciar(t), 0);
     const link = window.LINK_COMPARTILHADO || ""; window.LINK_COMPARTILHADO = "";
-    return `<div class="cartao"><h2>Novo canto</h2>
+    return `<section class="hero leve"><p class="eyebrow">${esc(TEMPOS[t])}</p><h2>Cantos</h2><p class="sub">Sua biblioteca para montar a missa</p></section>
+      <details class="cartao novo"${link ? " open" : ""}><summary>Adicionar canto</summary>
       <form id="form-canto" novalidate>
         <label>Título<input name="titulo" required autocomplete="off"></label>
         <label>Autor (opcional)<input name="autor" autocomplete="off"></label>
@@ -35,11 +36,11 @@ const Cantos = (function () {
         <label>Tom (opcional)<input name="tom" maxlength="6" placeholder="Ex.: G"></label>
         <button class="botao" type="submit">Salvar canto</button>
         <p id="msg" class="msg" role="status"></p>
-      </form></div>
-      <div class="cartao"><h2>Cantos cadastrados</h2>
-        <div class="chips"><label class="chip"><input type="checkbox" id="so-tempo" checked><span>Só deste tempo (${esc(TEMPOS[t])})</span></label></div>
-        <select id="filtro-momento"><option value="">Todos os momentos</option>${Object.entries(MOMENTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-        <div id="lista"></div></div>`;
+      </form></details>
+      <div class="secao"><h2>Cantos cadastrados</h2></div>
+      <div class="filtros"><div class="chips"><label class="chip"><input type="checkbox" id="so-tempo" checked><span>Só deste tempo (${esc(TEMPOS[t])})</span></label></div>
+        <select id="filtro-momento" aria-label="Momento da missa"><option value="">Todos os momentos</option>${Object.entries(MOMENTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div id="lista" class="itens"></div>`;
   }
 
   let todos = [];
@@ -88,9 +89,9 @@ const Cantos = (function () {
     const el = document.getElementById("lista"); if (!el) return;
     const soTempo = document.getElementById("so-tempo").checked, mom = document.getElementById("filtro-momento").value;
     const l = todos.filter(c => (!soTempo || c.tempos.includes(tempo) || c.tempos.includes("qualquer")) && (!mom || c.momentos.includes(mom)));
-    el.innerHTML = l.length ? l.map(c => `<div class="canto"><div><b>${esc(c.titulo)}</b>${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}
-      <small>${esc(c.autor || "")}${c.autor ? " · " : ""}${c.momentos.map(m => MOMENTOS[m] || m).join(", ")}</small></div>
-      <a class="abrir" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener">Cifra</a></div>`).join("")
+    el.innerHTML = l.length ? l.map(c => `<div class="item"><span class="info"><small class="rotulo">${c.momentos.map(m => esc(MOMENTOS[m] || m)).join(" · ")}</small>
+      <b>${esc(c.titulo)}${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}</b>${c.autor ? `<small>${esc(c.autor)}</small>` : ""}</span>
+      <a class="redondo" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(c.titulo)}">↗</a></div>`).join("")
       : '<p class="vazio">Nenhum canto encontrado.</p>';
   }
   return { pagina, normalizar, MOMENTOS, TEMPOS };
