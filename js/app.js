@@ -14,6 +14,7 @@ const rotas = {
   "/montar": () => Missa.montar()
 };
 rotas["/missa"] = () => Missa.ver(location.hash.split("/")[2] || "");
+rotas["/editar"] = () => { const p = location.hash.split("/"); return Missa.editar(p[2] || "", p[3] || ""); };
 async function carregarLeituras() {
   const l = await Liturgia.leituras(new Date()), el = document.getElementById("leituras");
   if (!l || !el) return;

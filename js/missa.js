@@ -7,17 +7,30 @@ const Missa = (function () {
   const momentosDo = t => ORDEM.filter(m => !(m === "gloria" && (t === "advento" || t === "quaresma")));
   const nomeMomento = (m, t) => m === "aclamacao" && t === "quaresma" ? "Aclamação (sem Aleluia)" : M[m];
 
-  let cantos = [], tempo = "", pedidoLeituras = 0;
+  let cantos = [], tempo = "", pedidoLeituras = 0, itens = [], removidos = new Set(), seq = 0, ctx = null, carregado = false;
   const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const deIso = t => { const p = String(t || "").split("-").map(Number); return p.length === 3 && p[0] > 999 && p[1] && p[2] ? new Date(p[0], p[1] - 1, p[2]) : null; };
   const proximoDomingo = () => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), h.getDate() + (7 - h.getDay()) % 7); };
+  const chaveNova = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const urlEditar = (slug, chave) => location.origin + location.pathname + "#/editar/" + slug + "/" + chave;
+  const novo = (momento, canto = "") => ({ k: ++seq, momento, canto });
+  // insere o momento logo depois do último que vem antes (ou é igual) na ordem da missa
+  function adicionar(momento) {
+    const idx = ORDEM.indexOf(momento); let pos = 0;
+    itens.forEach((x, i) => { if (ORDEM.indexOf(x.momento) <= idx) pos = i + 1; });
+    const x = novo(momento); itens.splice(pos, 0, x); return x;
+  }
+  const opcoes = m => cantos.filter(c => c.momentos.includes(m) && (c.tempos.includes(tempo) || c.tempos.includes("qualquer")));
 
-  function montar() {
+  const montar = () => tela(null);
+  const editar = (slug, chave) => tela({ slug, chave });
+  function tela(c) {
+    ctx = c; carregado = false; itens = []; removidos = new Set();
     const dom = proximoDomingo(), info = Liturgia.info(dom); tempo = info.tempo;
     setTimeout(iniciar, 0);
-    return `<section class="hero leve cor-${info.cor}" id="m-hero"><p class="eyebrow" id="m-eyebrow">${esc(info.tempoNome)} · Ano ${info.anoDomingo}</p><h2>Montar a missa</h2><p class="sub" id="m-sub">${esc(info.nome)}</p></section>
+    return `<section class="hero leve cor-${info.cor}" id="m-hero"><p class="eyebrow" id="m-eyebrow">${esc(info.tempoNome)} · Ano ${info.anoDomingo}</p><h2>${c ? "Editar a missa" : "Montar a missa"}</h2><p class="sub" id="m-sub">${esc(info.nome)}</p></section>
       <form id="form-missa" novalidate>
-        <div class="secao"><h2>Data da missa</h2><p>Já vem com o próximo domingo</p></div>
+        <div class="secao"><h2>Data da missa</h2><p>${c ? "Mude a data para recalcular o tempo litúrgico" : "Já vem com o próximo domingo"}</p></div>
         <div class="cartao"><label>Dia da missa<input type="date" name="data" value="${iso(dom)}" required></label>
           <p class="data-info" id="data-info"></p><ul class="leituras" id="leituras-montar"></ul></div>
         <div class="secao"><h2>Cantos</h2><p id="cantos-tempo">Escolha um canto para cada momento</p></div>
@@ -28,21 +41,28 @@ const Missa = (function () {
         <label>Grupo (opcional)<input name="grupo" autocomplete="off"></label>
         <label>Ministério (opcional)<input name="ministerio" autocomplete="off" placeholder="Ex.: Ministério de Música"></label>
         <label>Cidade<input name="cidade" autocomplete="address-level2"></label></div>
-        <button class="botao grande" type="submit">Salvar missa</button>
+        <button class="botao grande" type="submit" id="salvar-btn">${c ? "Salvar alterações" : "Salvar missa"}</button>
         <p id="msg" class="msg" role="status"></p>
       </form><div id="pronta" class="cartao pronta"></div>`;
   }
 
-  // Desenha um select por momento, só com os cantos do tempo escolhido; mantém o que já estava marcado.
-  function desenharMomentos(f) {
-    const box = document.getElementById("momentos"); if (!box) return;
-    const antes = {}; box.querySelectorAll("select").forEach(s => { antes[s.name] = s.value; });
-    box.innerHTML = momentosDo(tempo).map(m => {
-      const ops = cantos.filter(c => c.momentos.includes(m) && (c.tempos.includes(tempo) || c.tempos.includes("qualquer")));
-      return `<label>${esc(nomeMomento(m, tempo))}<select name="m_${m}"><option value="">${ops.length ? "— escolher —" : "Nenhum canto cadastrado para este tempo"}</option>${
-        ops.map(c => `<option value="${c.id}">${esc(c.titulo)}${c.autor ? " — " + esc(c.autor) : ""}</option>`).join("")}</select></label>`;
-    }).join("");
-    box.querySelectorAll("select").forEach(s => { if (antes[s.name] && [...s.options].some(o => o.value === antes[s.name])) s.value = antes[s.name]; });
+  // Um cartão por canto da missa: escolher, tirar o canto escolhido ou remover o momento. Também dá para adicionar momentos.
+  function desenharMomentos() {
+    const box = document.getElementById("momentos"); if (!box || !carregado) return;
+    const novoSel = document.getElementById("novo-momento"), novoVal = novoSel ? novoSel.value : "";
+    const total = {}, vez = {}; itens.forEach(x => { total[x.momento] = (total[x.momento] || 0) + 1; });
+    box.innerHTML = itens.map(x => {
+      const ops = opcoes(x.momento); if (!ops.some(c => c.id === x.canto)) x.canto = "";
+      vez[x.momento] = (vez[x.momento] || 0) + 1;
+      const nome = nomeMomento(x.momento, tempo) + (total[x.momento] > 1 ? " · " + vez[x.momento] + "º" : "");
+      return `<div class="momento" data-k="${x.k}"><div class="mom-topo"><span class="mom-nome">${esc(nome)}</span><button type="button" class="link-btn" data-acao="remover" aria-label="Remover o momento ${esc(nome)}">Remover momento</button></div>
+        <select aria-label="Canto de ${esc(nome)}"><option value="">${ops.length ? "— escolher —" : "Nenhum canto cadastrado para este tempo"}</option>${
+          ops.map(c => `<option value="${c.id}"${c.id === x.canto ? " selected" : ""}>${esc(c.titulo)}${c.autor ? " — " + esc(c.autor) : ""}</option>`).join("")}</select>
+        ${x.canto ? `<button type="button" class="botao sec tirar" data-acao="tirar">Tirar canto escolhido</button>` : ""}</div>`;
+    }).join("") + `<div class="momento adicionar"><label>Adicionar momento<select id="novo-momento">${
+      momentosDo(tempo).map(m => `<option value="${m}">${esc(nomeMomento(m, tempo))}</option>`).join("")}</select></label>
+      <button type="button" class="botao sec" data-acao="adicionar">Adicionar à missa</button></div>`;
+    const ns = document.getElementById("novo-momento"); if (ns && novoVal) ns.value = novoVal;
   }
 
   async function mostrarLeituras(dt) {
@@ -57,7 +77,7 @@ const Missa = (function () {
   }
 
   // Muda a data: recalcula o tempo litúrgico, as leituras e a lista de cantos.
-  function aplicarData(f) {
+  function aplicarData(f, manter) {
     const dt = deIso(f.data.value); if (!dt) return;
     const info = Liturgia.info(dt); tempo = info.tempo;
     const h = document.getElementById("m-hero"); if (h) h.className = "hero leve cor-" + info.cor;
@@ -66,42 +86,74 @@ const Missa = (function () {
     set("m-sub", info.nome);
     set("data-info", dt.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" }) + " · " + info.tempoNome);
     set("cantos-tempo", "Só aparecem cantos do " + (info.tempoNome.startsWith("Tempo") ? info.tempoNome : "tempo: " + info.tempoNome) + " e de qualquer tempo");
-    desenharMomentos(f); mostrarLeituras(dt);
+    if (!manter && carregado) { // o Glória entra e sai conforme o tempo, sem recolocar o que o grupo removeu
+      if (!momentosDo(tempo).includes("gloria")) itens = itens.filter(x => x.momento !== "gloria");
+      else if (!itens.some(x => x.momento === "gloria") && !removidos.has("gloria")) adicionar("gloria");
+    }
+    desenharMomentos(); mostrarLeituras(dt);
   }
 
   async function iniciar() {
     const f = document.getElementById("form-missa"); if (!f) return;
     const box = document.getElementById("momentos");
     f.data.onchange = f.data.oninput = () => aplicarData(f);
-    aplicarData(f);
+    f.onsubmit = e => { e.preventDefault(); salvar(f); };
+    box.onchange = e => {
+      const c = e.target.closest(".momento"); if (!c || e.target.id === "novo-momento") return;
+      const x = itens.find(i => String(i.k) === c.dataset.k); if (x) { x.canto = e.target.value; desenharMomentos(); }
+    };
+    box.onclick = e => {
+      const b = e.target.closest("[data-acao]"); if (!b) return;
+      const acao = b.dataset.acao; let alvo = null;
+      if (acao === "adicionar") { const m = document.getElementById("novo-momento").value; removidos.delete(m); alvo = adicionar(m); }
+      else {
+        const i = itens.findIndex(x => String(x.k) === b.closest(".momento").dataset.k); if (i < 0) return;
+        if (acao === "tirar") itens[i].canto = "";
+        if (acao === "remover") { const m = itens[i].momento; itens.splice(i, 1); if (!itens.some(x => x.momento === m)) removidos.add(m); }
+      }
+      desenharMomentos();
+      if (alvo) { const el = box.querySelector(`[data-k="${alvo.k}"]`); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    };
+    aplicarData(f, true);
     if (!db) { box.innerHTML = '<p class="aviso">Banco não configurado (js/config.js).</p>'; return; }
     const { data, error } = await db.from("cantos").select("id,titulo,autor,momentos,tempos").order("titulo");
     if (error) { box.innerHTML = '<p class="aviso">Não foi possível carregar os cantos.</p>'; return; }
     cantos = data;
-    desenharMomentos(f);
-    f.onsubmit = e => { e.preventDefault(); salvar(f); };
+    if (ctx) {
+      const { data: m } = await db.from("missas").select("nome,grupo,ministerio,cidade,data,missa_cantos(momento,ordem,canto_id)").eq("slug", ctx.slug).maybeSingle();
+      if (!m) { box.innerHTML = '<p class="aviso">Missa não encontrada.</p>'; return; }
+      f.nome.value = m.nome || ""; f.grupo.value = m.grupo || ""; f.ministerio.value = m.ministerio || ""; f.cidade.value = m.cidade || "";
+      if (m.data) f.data.value = m.data;
+      itens = m.missa_cantos.slice().sort((a, b) => a.ordem - b.ordem).map(x => novo(x.momento, x.canto_id));
+      aplicarData(f, true);
+    } else itens = momentosDo(tempo).map(m => novo(m));
+    carregado = true; desenharMomentos();
   }
   function msg(t, erro) { const m = document.getElementById("msg"); if (m) { m.textContent = t; m.className = "msg " + (erro ? "erro" : "ok"); } }
 
   async function salvar(f) {
+    if (!db) return msg("Banco não configurado (js/config.js).", true);
     const nome = f.nome.value.trim(), cidade = f.cidade.value.trim(), dt = deIso(f.data.value);
-    const itens = momentosDo(tempo).map((m, i) => ({ momento: m, canto_id: f["m_" + m] && f["m_" + m].value, ordem: i })).filter(x => x.canto_id);
+    const escolhidos = itens.filter(x => x.canto).map((x, i) => ({ momento: x.momento, canto_id: x.canto, ordem: i }));
     if (!dt) return msg("Escolha a data da missa.", true);
     if (!nome) return msg("Falta o seu nome.", true);
     if (!cidade) return msg("Falta a cidade.", true);
-    if (!itens.length) return msg("Escolha ao menos um canto.", true);
+    if (!escolhidos.length) return msg("Escolha ao menos um canto.", true);
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
-    const { data: missa, error } = await db.from("missas").insert({ nome, grupo: f.grupo.value.trim() || null,
-      ministerio: f.ministerio.value.trim() || null, cidade, data: iso(dt), tempo_liturgico: Liturgia.info(dt).tempo }).select("id,slug").single();
-    if (error) { btn.disabled = false; return msg("Não foi possível salvar a missa. Tente de novo.", true); }
-    const { error: e2 } = await db.from("missa_cantos").insert(itens.map(x => ({ ...x, missa_id: missa.id })));
+    const chave = ctx ? ctx.chave : chaveNova();
+    const { data: slug, error } = await db.rpc("salvar_missa", { p_slug: ctx ? ctx.slug : null, p_chave: chave, p_itens: escolhidos,
+      p_missa: { nome, grupo: f.grupo.value.trim(), ministerio: f.ministerio.value.trim(), cidade, data: iso(dt), tempo_liturgico: Liturgia.info(dt).tempo } });
     btn.disabled = false;
-    if (e2) return msg("A missa foi criada, mas os cantos não foram salvos. Tente de novo.", true);
-    msg("Missa salva!");
-    const url = linkMissa(missa.slug), texto = `Missa de ${dt.toLocaleDateString("pt-BR")} montada por ${nome} — ${url}`;
+    if (error) return msg(ctx && /chave/i.test(error.message || "") ? "Este link de edição não vale para esta missa." : "Não foi possível salvar a missa. Tente de novo.", true);
+    const nova = !ctx; ctx = { slug, chave };
+    try { localStorage.setItem("msm-chave-" + slug, chave); } catch (e) {}
+    document.getElementById("salvar-btn").textContent = "Salvar alterações";
+    msg(nova ? "Missa salva!" : "Missa atualizada!");
+    const url = linkMissa(slug), texto = `Missa de ${dt.toLocaleDateString("pt-BR")} montada por ${nome} — ${url}`;
     document.getElementById("pronta").innerHTML = `<p>Link da missa:</p><input readonly value="${esc(url)}" onfocus="this.select()">
       <a class="botao" href="https://wa.me/?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
-      <a class="botao sec" href="#/missa/${missa.slug}">Ver a missa</a>`;
+      <a class="botao sec" href="#/missa/${slug}">Ver a missa</a>
+      <p>Link para editar (guarde; só quem tem este link muda a missa):</p><input readonly value="${esc(urlEditar(slug, chave))}" onfocus="this.select()">`;
   }
 
   // Página pública = modo missa: um botão grande por momento.
@@ -131,6 +183,7 @@ const Missa = (function () {
     const t = data.tempo_liturgico, itens = data.missa_cantos.slice().sort((a, b) => a.ordem - b.ordem);
     const quem = [data.grupo, data.ministerio, data.cidade].filter(Boolean).map(esc).join(" · ");
     const chaveT = "msm-tocou-" + slug;
+    let chaveEd = ""; try { chaveEd = localStorage.getItem("msm-chave-" + slug) || ""; } catch (e) {}
     let tocou = []; try { tocou = JSON.parse(localStorage.getItem(chaveT)) || []; } catch (e) {}
     let aberto = null;
     const corT = { advento: "roxo", quaresma: "roxo", natal: "branco", pascoa: "branco", comum: "verde" }[t] || "verde";
@@ -139,7 +192,7 @@ const Missa = (function () {
         <span class="num" aria-hidden="true">${n + 1}</span>
         <span class="txt"><small>${esc(nomeMomento(i.momento, t))}</small>
         <b>${esc(i.cantos.titulo)}${i.cantos.tom ? ` · tom ${esc(i.cantos.tom)}` : ""}</b></span><span class="go" aria-hidden="true">↗</span></a>`).join("") +
-      `</div><button class="botao sec" id="recomecar" type="button">Recomeçar</button><div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;
+      `</div><button class="botao sec" id="recomecar" type="button">Recomeçar</button>${chaveEd ? `<a class="botao sec" href="#/editar/${esc(slug)}/${esc(chaveEd)}">Editar esta missa</a>` : ""}<div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;
     Anuncios.ativar();
     const bt = [...el.querySelectorAll(".mbtn")];
     const pintar = () => { bt.forEach((b, n) => { b.classList.toggle("feito", tocou.includes(n)); b.classList.toggle("proximo", n === bt.findIndex((_, k) => !tocou.includes(k))); }); };
@@ -161,5 +214,5 @@ const Missa = (function () {
     document.addEventListener("visibilitychange", ouvinte);
     manterAcesa();
   }
-  return { montar, ver };
+  return { montar, editar, ver };
 })();
