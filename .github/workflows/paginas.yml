@@ -16,8 +16,8 @@ jobs:
           node-version: 20
       - name: Gerar missa/, canto/, sitemap.xml e robots.txt
         env:
-          # Troque pelo domínio próprio quando for apontado (etapa 9)
-          SITE_URL: https://montesuamissa.com.br
+          # Com domínio próprio, troque por ele (sem barra no fim)
+          SITE_URL: https://maprojetos9710.github.io/monte-sua-missa
         run: node scripts/gerar.js
       - name: Publicar mudanças
         run: |

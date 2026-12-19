@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://montesuamissa.com.br/sitemap.xml
+Sitemap: https://maprojetos9710.github.io/monte-sua-missa/sitemap.xml

@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path");
 const raiz = path.join(__dirname, "..");
 const Liturgia = require("../js/liturgia.js");
-const SITE = (process.env.SITE_URL || "https://montesuamissa.com.br").replace(/\/+$/, "");
+const SITE = (process.env.SITE_URL || "https://maprojetos9710.github.io/monte-sua-missa").replace(/\/+$/, "");
 
 const MOMENTOS = { entrada: "Entrada", penitencial: "Ato penitencial", gloria: "Glória", salmo: "Salmo", aclamacao: "Aclamação",
   ofertorio: "Ofertório", santo: "Santo", cordeiro: "Cordeiro", comunhao: "Comunhão", acao: "Ação de graças", final: "Final" };
