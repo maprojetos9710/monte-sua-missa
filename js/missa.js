@@ -38,8 +38,7 @@ const Missa = (function () {
         <div class="secao"><h2>Sobre a missa</h2><p>Aparece na página pública</p></div>
         <div class="cartao campos-form">
         <label>Seu nome<input name="nome" required autocomplete="name"></label>
-        <label>Grupo (opcional)<input name="grupo" autocomplete="off"></label>
-        <label>Ministério (opcional)<input name="ministerio" autocomplete="off" placeholder="Ex.: Ministério de Música"></label>
+        <label>Grupo / ministério (opcional)<input name="ministerio" autocomplete="off" placeholder="Ex.: Ministério de Música"></label>
         <label>Cidade<input name="cidade" autocomplete="address-level2"></label></div>
         <button class="botao grande" type="submit" id="salvar-btn">${c ? "Salvar alterações" : "Salvar missa"}</button>
         <p id="msg" class="msg" role="status"></p>
@@ -122,7 +121,7 @@ const Missa = (function () {
     if (ctx) {
       const { data: m } = await db.from("missas").select("nome,grupo,ministerio,cidade,data,missa_cantos(momento,ordem,canto_id)").eq("slug", ctx.slug).maybeSingle();
       if (!m) { box.innerHTML = '<p class="aviso">Missa não encontrada.</p>'; return; }
-      f.nome.value = m.nome || ""; f.grupo.value = m.grupo || ""; f.ministerio.value = m.ministerio || ""; f.cidade.value = m.cidade || "";
+      f.nome.value = m.nome || ""; f.ministerio.value = m.ministerio || m.grupo || ""; f.cidade.value = m.cidade || "";
       if (m.data) f.data.value = m.data;
       itens = m.missa_cantos.slice().sort((a, b) => a.ordem - b.ordem).map(x => novo(x.momento, x.canto_id));
       aplicarData(f, true);
@@ -142,7 +141,7 @@ const Missa = (function () {
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
     const chave = ctx ? ctx.chave : chaveNova();
     const { data: slug, error } = await db.rpc("salvar_missa", { p_slug: ctx ? ctx.slug : null, p_chave: chave, p_itens: escolhidos,
-      p_missa: { nome, grupo: f.grupo.value.trim(), ministerio: f.ministerio.value.trim(), cidade, data: iso(dt), tempo_liturgico: Liturgia.info(dt).tempo } });
+      p_missa: { nome, grupo: "", ministerio: f.ministerio.value.trim(), cidade, data: iso(dt), tempo_liturgico: Liturgia.info(dt).tempo } });
     btn.disabled = false;
     if (error) return msg(ctx && /chave/i.test(error.message || "") ? "Este link de edição não vale para esta missa." : "Não foi possível salvar a missa. Tente de novo.", true);
     const nova = !ctx; ctx = { slug, chave };
@@ -181,7 +180,7 @@ const Missa = (function () {
     const data = await buscar(slug);
     if (!data) { el.innerHTML = '<p class="aviso">Missa não encontrada.</p>'; return; }
     const t = data.tempo_liturgico, itens = data.missa_cantos.slice().sort((a, b) => a.ordem - b.ordem);
-    const quem = [data.grupo, data.ministerio, data.cidade].filter(Boolean).map(esc).join(" · ");
+    const quem = [data.ministerio || data.grupo, data.cidade].filter(Boolean).map(esc).join(" · ");
     const chaveT = "msm-tocou-" + slug;
     let chaveEd = ""; try { chaveEd = localStorage.getItem("msm-chave-" + slug) || ""; } catch (e) {}
     let tocou = []; try { tocou = JSON.parse(localStorage.getItem(chaveT)) || []; } catch (e) {}

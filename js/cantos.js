@@ -38,7 +38,8 @@ const Cantos = (function () {
         <p id="msg" class="msg" role="status"></p>
       </form></details>
       <div class="secao"><h2>Cantos cadastrados</h2></div>
-      <div class="filtros"><div class="chips"><label class="chip"><input type="checkbox" id="so-tempo" checked><span>Só deste tempo (${esc(TEMPOS[t])})</span></label></div>
+      <div class="filtros"><input type="search" id="busca" placeholder="Buscar por título ou autor" aria-label="Buscar canto" autocomplete="off">
+        <select id="filtro-tempo" aria-label="Tempo litúrgico"><option value="">Todos os tempos</option>${Object.entries(TEMPOS).map(([k, v]) => `<option value="${k}"${k === t ? " selected" : ""}>${v}${k === t ? " (atual)" : ""}</option>`).join("")}</select>
         <select id="filtro-momento" aria-label="Momento da missa"><option value="">Todos os momentos</option>${Object.entries(MOMENTOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
       <div id="lista" class="itens"></div>`;
   }
@@ -53,8 +54,7 @@ const Cantos = (function () {
       window.open(buscaUrl(q + " " + f.autor.value.trim()), "_blank", "noopener");
     };
     f.onsubmit = e => { e.preventDefault(); salvar(f); };
-    document.getElementById("so-tempo").onchange = () => desenhar(tempo);
-    document.getElementById("filtro-momento").onchange = () => desenhar(tempo);
+    ["busca", "filtro-tempo", "filtro-momento"].forEach(id => { const e = document.getElementById(id); e.oninput = e.onchange = () => desenhar(tempo); });
     carregar(tempo);
   }
   function mensagem(t, erro) { const m = document.getElementById("msg"); if (m) { m.textContent = t; m.className = "msg " + (erro ? "erro" : "ok"); } }
@@ -82,17 +82,30 @@ const Cantos = (function () {
     if (!db) { el.innerHTML = '<p class="aviso">Banco não configurado.</p>'; return; }
     el.textContent = "Carregando…";
     const { data, error } = await db.from("cantos").select("*").order("titulo");
+    // a ordem final é feita em desenhar(): momento da missa e depois título
     if (error) { el.innerHTML = '<p class="aviso">Não foi possível carregar os cantos.</p>'; return; }
     todos = data; desenhar(tempo);
   }
-  function desenhar(tempo) {
-    const el = document.getElementById("lista"); if (!el) return;
-    const soTempo = document.getElementById("so-tempo").checked, mom = document.getElementById("filtro-momento").value;
-    const l = todos.filter(c => (!soTempo || c.tempos.includes(tempo) || c.tempos.includes("qualquer")) && (!mom || c.momentos.includes(mom)));
-    el.innerHTML = l.length ? l.map(c => `<div class="item"><span class="info"><small class="rotulo">${c.momentos.map(m => esc(MOMENTOS[m] || m)).join(" · ")}</small>
+  const sem = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const ordem = Object.keys(MOMENTOS);
+  const primeiro = c => Math.min(...c.momentos.map(m => ordem.indexOf(m)).filter(i => i >= 0), 99);
+  function cartao(c) {
+    return `<div class="item"><span class="info"><small class="rotulo">${c.momentos.map(m => esc(MOMENTOS[m] || m)).join(" · ")}</small>
       <b>${esc(c.titulo)}${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}</b>${c.autor ? `<small>${esc(c.autor)}</small>` : ""}</span>
-      <a class="redondo" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(c.titulo)}">↗</a></div>`).join("")
-      : '<p class="vazio">Nenhum canto encontrado.</p>';
+      <a class="redondo" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(c.titulo)}">↗</a></div>`;
+  }
+  function desenhar() {
+    const el = document.getElementById("lista"); if (!el) return;
+    const q = sem(document.getElementById("busca").value), tem = document.getElementById("filtro-tempo").value, mom = document.getElementById("filtro-momento").value;
+    const l = todos.filter(c => (!tem || c.tempos.includes(tem) || c.tempos.includes("qualquer")) && (!mom || c.momentos.includes(mom))
+      && (!q || sem(c.titulo + " " + (c.autor || "")).includes(q)))
+      .sort((a, b) => primeiro(a) - primeiro(b) || sem(a.titulo).localeCompare(sem(b.titulo), "pt"));
+    if (!l.length) { el.innerHTML = '<p class="vazio">Nenhum canto encontrado.</p>'; return; }
+    let html = "", atual = -1;
+    l.forEach(c => { const g = mom ? -2 : primeiro(c);
+      if (g !== atual) { atual = g; if (g !== -2) html += `<h3 class="grupo-titulo">${esc(MOMENTOS[ordem[g]] || "Outros")}</h3>`; }
+      html += cartao(c); });
+    el.innerHTML = html;
   }
   return { pagina, normalizar, MOMENTOS, TEMPOS };
 })();

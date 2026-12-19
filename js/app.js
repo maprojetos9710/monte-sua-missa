@@ -26,10 +26,10 @@ async function carregarInicio() {
   const u = document.getElementById("ultimas"), t = document.getElementById("top");
   if (!db) { if (u) u.innerHTML = t.innerHTML = "<p>Banco não configurado.</p>"; return; }
   try {
-    const { data: ms, error } = await db.from("missas").select("nome,grupo,cidade,slug,data").order("criado_em", { ascending: false }).limit(8);
+    const { data: ms, error } = await db.from("missas").select("nome,grupo,ministerio,cidade,slug,data").order("criado_em", { ascending: false }).limit(8);
     if (error) throw error;
     if (u) u.innerHTML = ms.length ? ms.map(m => { const p = String(m.data || "").split("-"), mes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][p[1] - 1];
-      return `<a class="item" href="#/missa/${esc(m.slug)}"><span class="data">${mes ? `${+p[2]}<small>${mes}</small>` : "✠"}</span><span class="info"><b>${esc(m.nome)}</b><small>${esc([m.grupo, m.cidade].filter(Boolean).join(" · "))}</small></span><span class="seta" aria-hidden="true">›</span></a>`; }).join("") : "<p>Nenhuma missa ainda. Seja o primeiro!</p>";
+      return `<a class="item" href="#/missa/${esc(m.slug)}"><span class="data">${mes ? `${+p[2]}<small>${mes}</small>` : "✠"}</span><span class="info"><b>${esc(m.nome)}</b><small>${esc([m.ministerio || m.grupo, m.cidade].filter(Boolean).join(" · "))}</small></span><span class="seta" aria-hidden="true">›</span></a>`; }).join("") : "<p>Nenhuma missa ainda. Seja o primeiro!</p>";
     // fim de semana litúrgico: desde o sábado mais recente
     const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7));
     const ini = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
