@@ -56,7 +56,7 @@ function criarBanco() {
       }
       return { data: null, error: null };
     }
-    if (q.t === "missa_cantos") return { data: [], error: null };
+    if (q.t === "missa_cantos" || q.t === "missa_donos") return { data: [], error: null };
     let rows = (T[q.t] || []).filter(r => q.f.every(f => f(r)));
     if (q.ord) rows = rows.slice().sort((a, b) => q.ord[1] * (a[q.ord[0]] > b[q.ord[0]] ? 1 : a[q.ord[0]] < b[q.ord[0]] ? -1 : 0));
     if (q.lim) rows = rows.slice(0, q.lim);
@@ -64,7 +64,7 @@ function criarBanco() {
   }
   const from = t => {
     const q = { t, f: [], ord: null, lim: null, single: false, ins: null };
-    const api = { select: () => api, eq: (k, v) => (q.f.push(r => r[k] === v), api), gte: () => api,
+    const api = { select: () => api, eq: (k, v) => (q.f.push(r => r[k] === v), api), gte: () => api, in: (k, v) => (q.f.push(r => v.includes(r[k])), api),
       order: (k, o) => (q.ord = [k, o && o.ascending === false ? -1 : 1], api), limit: n => (q.lim = n, api),
       maybeSingle: () => (q.single = true, api), insert: r => (q.ins = r, api),
       then: (a, b) => espera().then(() => exec(q)).then(a, b) };
@@ -72,6 +72,12 @@ function criarBanco() {
   };
   const rpc = async (nome, p) => {
     await espera();
+    if (nome === "vincular_missa") return { data: null, error: null };
+    if (nome === "apagar_missa") {
+      const i = T.missas.findIndex(x => x.slug === p.p_slug && x.chave === p.p_chave);
+      if (i < 0) return { data: null, error: { message: "chave de edição inválida" } };
+      T.missas.splice(i, 1); return { data: null, error: null };
+    }
     if (nome !== "salvar_missa") return { data: null, error: { message: "rpc desconhecida" } };
     const itens = p.p_itens.map(i => ({ ...i, cantos: T.cantos.find(x => x.id === i.canto_id) }));
     if (p.p_slug) {
@@ -135,7 +141,7 @@ let slug = "", linkEdicao = "";
 const PASSOS = [
   ["Abrir o site: título, menu e botão de montar", async () => {
     igual(q("h1").textContent, "Monte Sua Missa", "título");
-    igual(qa(".menu a").map(a => a.textContent.trim()).join("|"), "Início|Cantos|Montar", "menu");
+    igual(qa(".menu a").map(a => a.textContent.trim()).join("|"), "Início|Cantos|Minha missa", "menu");
     verdade(q('a.botao[href="#/montar"]'), "falta o botão Montar minha missa");
     await ate(() => q("#ultimas .vazio, #ultimas p"), 3000, "lista de últimas missas");
     igual(W.innerWidth, 375, "largura da tela");
@@ -197,7 +203,12 @@ const PASSOS = [
     await ate(() => /já está cadastrado/.test(msg()), 3000, "aviso de repetido");
   }],
   ["Montar: abre com o próximo domingo e sem Glória no Advento", async () => {
-    await aba("/montar");
+    await aba("/minhas");
+    await ate(() => q("#minhas .botao.grande"), 3000, "tela Minha missa");
+    igual(q("#minhas .botao.grande").textContent, "Montar minha primeira missa", "botão sem missas");
+    verdade(!q(".minha"), "não deveria listar missas ainda");
+    await tocar(q("#minhas .botao.grande"));
+    verdade(q('.menu a[data-rota="/minhas"]').classList.contains("ativo"), "Minha missa deveria ficar marcada no menu");
     await ate(() => qa("#momentos .momento:not(.adicionar)").length > 0, 4000, "momentos");
     const f = q("#form-missa"), d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
     const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -261,11 +272,12 @@ const PASSOS = [
   }],
   ["Modo missa: deslizar para o lado troca de cartão", async () => {
     const box = q("#cartoes"); await olhar(box);
-    box.scrollTo({ left: box.clientWidth, behavior: "smooth" });
+    await new Promise(r => setTimeout(r, 600)); // deixa a tela assentar antes de deslizar
+    box.scrollTo({ left: box.clientWidth, behavior: rapido ? "instant" : "smooth" }); box.dispatchEvent(new W.Event("scroll")); // com o painel oculto o navegador não avisa o scroll
     await ate(() => /^2 de 3/.test(q("#pos-txt").textContent), 3000, "indicador 2 de 3");
     igual(q("#pos-txt").textContent, "2 de 3 · Glória", "indicador");
     await new Promise(r => setTimeout(r, 800)); // espera o deslize terminar
-    box.scrollTo({ left: 0, behavior: "smooth" });
+    box.scrollTo({ left: 0, behavior: rapido ? "instant" : "smooth" }); box.dispatchEvent(new W.Event("scroll")); // com o painel oculto o navegador não avisa o scroll
     await ate(() => /^1 de 3/.test(q("#pos-txt").textContent), 3000, "voltar ao 1º");
   }],
   ["Modo missa: abrir a cifra e voltar marca como tocado e avança sozinho", async () => {
@@ -311,6 +323,29 @@ const PASSOS = [
   ["Início mostra a missa nova nas últimas missas", async () => {
     await aba("/");
     await ate(() => qa("#ultimas .item").some(i => /Maria Teste/.test(i.textContent) && /Anápolis/.test(i.textContent)), 4000, "missa na lista");
+  }],
+  ["Minha missa: a missa salva aparece com data, domingo, grupo e cidade", async () => {
+    await aba("/minhas");
+    await ate(() => qa(".minha").length === 1, 4000, "uma missa na lista");
+    verdade(/Minha missa/.test(q("h2").textContent) && q("#minhas .botao.grande").textContent === "Montar nova missa", "botão Montar nova missa no topo");
+    const t = q(".minha").textContent;
+    verdade(/Domingo/.test(t) && /Ministério de Música/.test(t) && /Anápolis/.test(t) && /jul/.test(t), "faltam dados na linha: " + t);
+    verdade(q(".minha .acoes").hidden, "as opções deveriam começar fechadas");
+    await tocar(q(".minha-topo"));
+    igual(qa(".minha .acoes [data-acao]").map(b => b.dataset.acao).join(), "abrir,editar,compartilhar,duplicar,apagar", "opções");
+  }],
+  ["Minha missa: duplicar abre a cópia para editar e a lista passa a ter duas", async () => {
+    await tocar(q('[data-acao="duplicar"]'));
+    await ate(() => /#\/editar\//.test(W.location.hash) && q("#form-missa") && q("#form-missa").nome.value === "Maria Teste", 4000, "cópia aberta para edição");
+    await aba("/minhas");
+    await ate(() => qa(".minha").length === 2, 4000, "duas missas");
+  }],
+  ["Minha missa: apagar pede confirmação e tira da lista", async () => {
+    W.confirm = () => true;
+    await tocar(qa(".minha-topo")[0]);
+    await tocar(q('.minha.aberta [data-acao="apagar"]'));
+    await ate(() => qa(".minha").length === 1, 4000, "voltar a uma missa");
+    verdade(/apagada/.test((q("#minhas-msg") || {}).textContent || ""), "aviso de missa apagada");
   }],
   ["Missa que não existe mostra aviso", async () => {
     await irPara("#/missa/nao-existe");

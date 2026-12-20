@@ -11,7 +11,8 @@ const rotas = {
     ${Anuncios.slot("rodape")}
     ${db ? "" : '<p class="aviso">Banco ainda não configurado: preencha js/config.js.</p>'}`; },
   "/cantos": () => Cantos.pagina(),
-  "/montar": () => Missa.montar()
+  "/montar": () => Missa.montar(),
+  "/minhas": () => Minhas.pagina()
 };
 rotas["/missa"] = () => Missa.ver(location.hash.split("/")[2] || "");
 rotas["/editar"] = () => { const p = location.hash.split("/"); return Missa.editar(p[2] || "", p[3] || ""); };
@@ -58,7 +59,7 @@ function mostrar() {
   document.getElementById("app").innerHTML = f();
   Anuncios.ativar();
   document.querySelectorAll(".menu a").forEach(a =>
-    a.classList.toggle("ativo", a.dataset.rota === (rotas[r] ? r : base)));
+    a.classList.toggle("ativo", a.dataset.rota === ({ "/montar": "/minhas", "/editar": "/minhas" }[base] || (rotas[r] ? r : base))));
 }
 addEventListener("hashchange", mostrar);
 mostrar();

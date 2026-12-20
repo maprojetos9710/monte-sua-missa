@@ -139,20 +139,20 @@ const Missa = (function () {
     if (!cidade) return msg("Falta a cidade.", true);
     if (!escolhidos.length) return msg("Escolha ao menos um canto.", true);
     const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
-    const chave = ctx ? ctx.chave : chaveNova();
+    const daConta = ctx && ctx.chave === "conta", chave = ctx && !daConta ? ctx.chave : chaveNova(); // "conta": dono logado, sem o link secreto neste aparelho
     const { data: slug, error } = await db.rpc("salvar_missa", { p_slug: ctx ? ctx.slug : null, p_chave: chave, p_itens: escolhidos,
       p_missa: { nome, grupo: "", ministerio: f.ministerio.value.trim(), cidade, data: iso(dt), tempo_liturgico: Liturgia.info(dt).tempo } });
     btn.disabled = false;
     if (error) return msg(ctx && /chave/i.test(error.message || "") ? "Este link de edição não vale para esta missa." : "Não foi possível salvar a missa. Tente de novo.", true);
-    const nova = !ctx; ctx = { slug, chave };
-    try { localStorage.setItem("msm-chave-" + slug, chave); } catch (e) {}
+    const nova = !ctx; ctx = { slug, chave: daConta ? "conta" : chave };
+    if (!daConta) try { localStorage.setItem("msm-chave-" + slug, chave); } catch (e) {}
     document.getElementById("salvar-btn").textContent = "Salvar alterações";
     msg(nova ? "Missa salva!" : "Missa atualizada!");
     const url = linkMissa(slug), texto = `Missa de ${dt.toLocaleDateString("pt-BR")} montada por ${nome} — ${url}`;
     document.getElementById("pronta").innerHTML = `<p>Link da missa:</p><input readonly value="${esc(url)}" onfocus="this.select()">
       <a class="botao" href="https://wa.me/?text=${encodeURIComponent(texto)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
       <a class="botao sec" href="#/missa/${slug}">Ver a missa</a>
-      <p>Link para editar (guarde; só quem tem este link muda a missa):</p><input readonly value="${esc(urlEditar(slug, chave))}" onfocus="this.select()">`;
+      <p>Link para editar (guarde; só quem tem este link muda a missa):</p><input readonly value="${esc(urlEditar(slug, daConta ? "conta" : chave))}" onfocus="this.select()">`;
   }
 
   // Página pública = modo missa: um botão grande por momento.
@@ -208,7 +208,7 @@ const Missa = (function () {
     const irPara = (n, suave) => { atual = Math.max(0, Math.min(total - 1, n)); box.scrollTo({ left: atual * box.clientWidth, behavior: suave ? "smooth" : "instant" }); pintar(); try { localStorage.setItem(chaveP, atual); } catch (e) {} };
     let espera = 0;
     box.addEventListener("scroll", () => { clearTimeout(espera); espera = setTimeout(() => {
-      const n = Math.round(box.scrollLeft / box.clientWidth); if (n === atual || n < 0 || n >= total) return;
+      if (!box.clientWidth) return; const n = Math.round(box.scrollLeft / box.clientWidth); if (n === atual || !(n >= 0 && n < total)) return;
       atual = n; pintar(); try { localStorage.setItem(chaveP, atual); } catch (e) {} }, 100); });
     bolas.forEach(b => b.onclick = () => irPara(+b.dataset.n, true));
     // abrir a cifra: guarda qual cartão foi aberto; ao voltar para o site, marca como tocado e avança
@@ -237,5 +237,5 @@ const Missa = (function () {
     addEventListener("resize", () => { if (document.getElementById("cartoes") === box) box.scrollTo({ left: atual * box.clientWidth, behavior: "instant" }); });
     manterAcesa();
   }
-  return { montar, editar, ver };
+  return { montar, editar, ver, linkMissa };
 })();

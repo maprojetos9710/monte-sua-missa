@@ -60,7 +60,7 @@ ${corpo}
 <nav class="menu" aria-label="Principal">
   <a href="${rel}">Início</a>
   <a href="${rel}#/cantos">Cantos</a>
-  <a href="${rel}#/montar">Montar</a>
+  <a href="${rel}#/minhas">Minha missa</a>
 </nav>
 <footer class="rodape"><a href="${rel}privacidade.html">Privacidade</a> · <a href="${rel}termos.html">Termos</a> · <a href="${rel}contato.html">Contato</a></footer>
 <script src="${rel}js/liturgia.js"></script>
