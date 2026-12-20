@@ -74,7 +74,28 @@ legend{font-size:1rem;font-weight:700;color:var(--cor-escura);margin-bottom:8px;
 .abrir{flex:none;min-width:70px;min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:var(--raio);background:var(--cor);color:var(--sobre-cor);text-decoration:none;font-weight:600}
 .vazio{color:var(--suave)}#filtro-momento{margin:8px 0 4px}
 
-/* Modo missa: um botão grande por momento */
+/* Modo missa: um cartão em tela cheia por momento, deslizar para o lado */
+.hero.mini{padding-top:14px;padding-bottom:18px}.hero.mini h2{font-size:1.25rem;margin-top:4px}.hero.mini .sub{margin-top:4px}
+.cartoes{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin:14px calc(50% - 50vw) 0;height:calc(100vh - 330px);height:calc(100dvh - 330px);min-height:340px}
+.cartoes::-webkit-scrollbar{display:none}
+.cartao-m{flex:none;width:100%;scroll-snap-align:center;scroll-snap-stop:always;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:18px 26px;text-align:center}
+.cartao-m>*{margin:0}
+.mom-grande{font:700 1.05rem var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--ouro-texto)}
+.canto-nome{font:700 2rem/1.2 var(--serifa);color:var(--cor-escura);overflow-wrap:anywhere}
+.canto-tom{font:600 1.2rem var(--sans);color:var(--suave)}
+.cartao-m a.mabrir.botao{margin-top:18px;display:flex;align-items:center;justify-content:center;min-height:76px;font-size:1.35rem;text-decoration:none}
+.ja-tocou{visibility:hidden;color:var(--cor);font-weight:700}
+.cartao-m.feito .ja-tocou{visibility:visible}
+.indicador{text-align:center;margin:10px 0 4px}
+#pos-txt{margin:0 0 6px;font:600 .95rem var(--sans);color:var(--cor-escura)}
+.bolinhas{display:flex;justify-content:center;flex-wrap:wrap}
+.bolinhas button{width:26px;height:30px;padding:0;border:0;background:none;position:relative;cursor:pointer}
+.bolinhas button::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--cor);box-sizing:border-box}
+.bolinhas button.feito::after{background:var(--ouro)}
+.bolinhas button.atual::after{background:var(--cor);transform:scale(1.35)}
+.recomecar{display:inline-block}
+
+/* (antigo) botões grandes por momento */
 .modo{display:flex;flex-direction:column;gap:16px;margin:0 0 20px}
 .mbtn{position:relative;display:flex;align-items:center;gap:14px;min-height:124px;padding:18px 16px 18px 22px;border-radius:22px;background:var(--papel);color:var(--texto);text-decoration:none;
  border:1px solid var(--borda);box-shadow:0 1px 2px #5a43181f,0 8px 22px #5a431818;overflow:hidden;-webkit-tap-highlight-color:transparent;transition:transform .12s,box-shadow .12s}
@@ -140,10 +161,10 @@ a.item:active{background:var(--cor-clara)}
 .hero.leve{padding-bottom:30px}
 .hero.leve+*{margin-top:22px}
 .hero .eyebrow+h2{margin-top:6px}
-.novo{padding:0}
-.novo summary{display:flex;align-items:center;justify-content:space-between;min-height:58px;padding:0 18px;font:500 1.15rem var(--serifa);color:var(--cor-escura);cursor:pointer;list-style:none}
+.novo{padding:0;background:transparent;border:1px dashed var(--borda);box-shadow:none}
+.novo summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;font:500 .95rem var(--sans);color:var(--suave);cursor:pointer;list-style:none}
 .novo summary::-webkit-details-marker{display:none}
-.novo summary::after{content:"+";font:400 1.6rem var(--sans);color:var(--ouro-texto)}
+.novo summary::after{content:"+";font:400 1.3rem var(--sans);color:var(--ouro-texto)}
 .novo[open] summary::after{content:"−"}
 .novo form{padding:4px 18px 18px;border-top:1px solid var(--borda)}
 .novo form>:first-child{margin-top:14px}
@@ -184,7 +205,9 @@ a.item:active{background:var(--cor-clara)}
 .link-btn{min-height:44px;padding:0 4px;border:0;background:none;color:#9b1c24;font:600 .88rem var(--sans);text-decoration:underline;text-underline-offset:3px}
 .momento select{margin-top:0;font-family:var(--sans)}
 .momento .tirar{margin:10px 0 0;min-height:46px;font-size:.95rem}
-.momento.adicionar{border-style:dashed;border-color:var(--ouro);background:transparent}
-.momento.adicionar label{margin-bottom:10px;font:500 1.05rem var(--serifa);color:var(--cor-escura)}
+.momento.adicionar{border-style:dashed;border-color:var(--borda);background:transparent;box-shadow:none;display:flex;align-items:flex-end;gap:10px;padding:10px 12px}
+.momento.adicionar label{flex:1;margin:0}
+.link-sec{flex:none;min-height:50px;padding:0 6px;border:0;background:none;color:var(--ouro-texto);font:600 .92rem var(--sans);cursor:pointer}
+.momento.adicionar label{font:500 .85rem var(--sans);color:var(--suave)}
 .momento.adicionar .botao{margin-bottom:0}
 .campos .momento label{padding:0;border:0;background:none;border-radius:0}

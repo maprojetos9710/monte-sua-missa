@@ -1,4 +1,4 @@
-const CACHE = "msm-v11";
+const CACHE = "msm-v14";
 const ARQUIVOS = ["./", "index.html", "css/estilo.css", "js/app.js", "js/liturgia.js", "js/tema.js", "js/cantos.js", "js/missa.js", "js/anuncios.js", "js/conta.js", "privacidade.html", "termos.html", "contato.html", "js/config.js", "js/supabase.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS))); self.skipWaiting(); });
 self.addEventListener("activate", e => e.waitUntil(

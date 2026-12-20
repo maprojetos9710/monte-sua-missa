@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testes ponta a ponta — Monte Sua Missa</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font:15px system-ui,sans-serif;background:#1d1a24;color:#eee;display:flex;gap:24px;padding:16px;min-height:100vh;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  #painel{flex:1 1 320px;max-width:520px}
+  h1{font-size:1.1rem;margin:0 0 4px} p.sub{margin:0 0 12px;color:#aaa;font-size:.85rem}
+  button{font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#c9a24a;color:#222;font-weight:700;cursor:pointer}
+  label{margin-left:10px;font-size:.85rem}
+  #resumo{margin:12px 0;font-weight:700}
+  ol{list-style:none;padding:0;margin:0}
+  li{padding:7px 10px;border-radius:8px;margin-bottom:5px;background:#2a2633}
+  li.rodando{background:#3b3358} li.ok{border-left:4px solid #4ecb71} li.erro{border-left:4px solid #ff6b6b;background:#43262b}
+  li small{display:block;color:#ffb3b3;margin-top:3px}
+  #celular{position:sticky;top:8px;order:-1;zoom:var(--z,1);width:395px;height:740px;border:10px solid #000;border-radius:34px;overflow:hidden;background:#fff;flex:none}
+  iframe{width:375px;height:720px;border:0;display:block}
+</style>
+</head>
+<body>
+<div id="painel">
+  <h1>Testes como um humano</h1>
+  <p class="sub">Abre o site em 375px e usa como uma pessoa. O banco é falso: nada vai para o Supabase.</p>
+  <button id="ir">Rodar testes</button><label><input type="checkbox" id="rapido"> rápido</label>
+  <div id="resumo"></div>
+  <ol id="lista"></ol>
+</div>
+<div id="celular"><iframe id="site" title="Site em teste"></iframe></div>
+<script>
+function ajustar() { document.documentElement.style.setProperty("--z", Math.min(1, (innerHeight - 20) / 740)); }
+addEventListener("resize", ajustar); ajustar();
+// ---------- banco falso (mesma API do supabase-js que o site usa) ----------
+const L = t => "https://www.cifraclub.com.br/" + t + "/";
+function criarBanco() {
+  let id = 0, ordem = 0;
+  const c = (titulo, autor, momentos, tempos, tom) => ({ id: "c" + (++id), titulo, autor, momentos, tempos, tom: tom || null, link_cifraclub: L("artista/" + titulo.toLowerCase().replace(/\W+/g, "-")) });
+  const T = { cantos: [
+    c("Povo de Deus", "Pe. Zezinho", ["entrada"], ["qualquer"], "G"),
+    c("Vem, Senhor Jesus", "Ministério", ["entrada", "comunhao"], ["advento"]),
+    c("Glória a Deus nas alturas", "Comum", ["gloria"], ["comum"]),
+    c("Senhor, tende piedade", "Coral", ["penitencial"], ["qualquer"]),
+    c("Santo, Santo, Santo", "Missa", ["santo"], ["qualquer"]),
+    c("Pão da vida", "Grupo", ["comunhao"], ["qualquer"], "D"),
+    c("Cordeiro de Deus", "Missa", ["cordeiro"], ["qualquer"]),
+    c("Ide, em missão", "Grupo", ["final"], ["comum", "advento"])
+  ], missas: [] };
+  const espera = v => new Promise(r => setTimeout(() => r(v), 120));
+  function exec(q) {
+    if (q.ins) {
+      if (q.t === "cantos") {
+        if (T.cantos.some(x => x.link_cifraclub === q.ins.link_cifraclub)) return { data: null, error: { code: "23505", message: "duplicado" } };
+        T.cantos.push({ id: "c" + (++id), ...q.ins });
+      }
+      return { data: null, error: null };
+    }
+    if (q.t === "missa_cantos") return { data: [], error: null };
+    let rows = (T[q.t] || []).filter(r => q.f.every(f => f(r)));
+    if (q.ord) rows = rows.slice().sort((a, b) => q.ord[1] * (a[q.ord[0]] > b[q.ord[0]] ? 1 : a[q.ord[0]] < b[q.ord[0]] ? -1 : 0));
+    if (q.lim) rows = rows.slice(0, q.lim);
+    return { data: q.single ? (rows[0] || null) : JSON.parse(JSON.stringify(rows)), error: null };
+  }
+  const from = t => {
+    const q = { t, f: [], ord: null, lim: null, single: false, ins: null };
+    const api = { select: () => api, eq: (k, v) => (q.f.push(r => r[k] === v), api), gte: () => api,
+      order: (k, o) => (q.ord = [k, o && o.ascending === false ? -1 : 1], api), limit: n => (q.lim = n, api),
+      maybeSingle: () => (q.single = true, api), insert: r => (q.ins = r, api),
+      then: (a, b) => espera().then(() => exec(q)).then(a, b) };
+    return api;
+  };
+  const rpc = async (nome, p) => {
+    await espera();
+    if (nome !== "salvar_missa") return { data: null, error: { message: "rpc desconhecida" } };
+    const itens = p.p_itens.map(i => ({ ...i, cantos: T.cantos.find(x => x.id === i.canto_id) }));
+    if (p.p_slug) {
+      const m = T.missas.find(x => x.slug === p.p_slug);
+      if (!m || m.chave !== p.p_chave) return { data: null, error: { message: "chave inválida" } };
+      Object.assign(m, p.p_missa, { missa_cantos: itens }); return { data: m.slug, error: null };
+    }
+    const slug = "e2e-" + Math.random().toString(36).slice(2, 8);
+    T.missas.push({ slug, chave: p.p_chave, ...p.p_missa, criado_em: ++ordem, missa_cantos: itens });
+    return { data: slug, error: null };
+  };
+  const auth = { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({}), signOut: async () => ({}), signInWithOAuth: async () => ({ error: null }) };
+  return { from, rpc, auth, _dados: T };
+}
+
+// ---------- ferramentas de "pessoa usando o site" ----------
+const $ = id => document.getElementById(id), frame = $("site");
+let W, D, rapido = false;
+const dorme = ms => new Promise(r => setTimeout(r, rapido ? Math.min(ms, 40) : ms));
+async function ate(fn, ms = 4000, quando = "") {
+  const fim = Date.now() + ms;
+  while (Date.now() < fim) { let v; try { v = fn(); } catch (e) {} if (v) return v; await new Promise(r => setTimeout(r, 40)); }
+  throw new Error("Não apareceu: " + (quando || fn.toString().slice(0, 80)));
+}
+const q = (s, raiz) => (raiz || D).querySelector(s);
+const qa = (s, raiz) => [...(raiz || D).querySelectorAll(s)];
+const igual = (a, b, o) => { if (a !== b) throw new Error((o || "Valor") + ": esperado " + JSON.stringify(b) + ", veio " + JSON.stringify(a)); };
+const verdade = (c, o) => { if (!c) throw new Error(o); };
+async function olhar(el) { // rola até o elemento e dá um destaque, como o olho de quem usa
+  el.scrollIntoView({ block: "center" }); const a = el.style.outline; el.style.outline = "3px solid #e8433a"; el.style.outlineOffset = "2px";
+  await dorme(450); el.style.outline = a;
+}
+async function tocar(el) { await olhar(el); el.click(); await dorme(350); }
+async function digitar(el, texto) {
+  await olhar(el); el.focus(); el.value = "";
+  if (el.type === "date") { el.value = texto; el.dispatchEvent(new W.Event("input", { bubbles: true })); await dorme(300); return; } // campo de data não aceita texto pela metade
+  for (const ch of texto) { el.value += ch; el.dispatchEvent(new W.Event("input", { bubbles: true })); await dorme(35); }
+  el.dispatchEvent(new W.Event("change", { bubbles: true })); await dorme(200);
+}
+async function escolher(el, valor) { await olhar(el); el.value = valor; el.dispatchEvent(new W.Event("change", { bubbles: true })); el.dispatchEvent(new W.Event("input", { bubbles: true })); await dorme(350); }
+const irPara = async hash => { W.location.hash = hash; await dorme(500); };
+const aba = r => tocar(q(`.menu a[data-rota="${r}"]`));
+const msg = () => (q("#msg") || {}).textContent || "";
+
+async function abrirSite() {
+  W = null; frame.src = "about:blank"; await dorme(50);
+  window.__MSM_TESTE_DB = criarBanco(); window.__db = window.__MSM_TESTE_DB;
+  await fetch("../js/supabase.js", { cache: "reload" }); // não deixar o navegador usar uma cópia velha que ignora o banco falso
+  frame.src = "../index.html#/";
+  await new Promise(r => frame.onload = r);
+  W = frame.contentWindow; D = frame.contentDocument;
+  if (W.db !== window.__MSM_TESTE_DB) throw new Error("PARADO: o site não está usando o banco falso (recarregue com Ctrl+F5). Nada foi gravado.");
+  // links do Cifra Club nunca devem abrir de verdade durante o teste
+  D.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[target=_blank]"); if (a) e.preventDefault(); }, true);
+  W.open = () => null;
+  await ate(() => q(".hero"), 5000, "tela inicial");
+}
+
+// ---------- os testes ----------
+let slug = "", linkEdicao = "";
+const PASSOS = [
+  ["Abrir o site: título, menu e botão de montar", async () => {
+    igual(q("h1").textContent, "Monte Sua Missa", "título");
+    igual(qa(".menu a").map(a => a.textContent.trim()).join("|"), "Início|Cantos|Montar", "menu");
+    verdade(q('a.botao[href="#/montar"]'), "falta o botão Montar minha missa");
+    await ate(() => q("#ultimas .vazio, #ultimas p"), 3000, "lista de últimas missas");
+    igual(W.innerWidth, 375, "largura da tela");
+    verdade(D.documentElement.scrollWidth <= 375, "a página tem rolagem horizontal no início");
+    const nao = q('[data-r="nao"]'); if (nao) await tocar(nao); // recusa os cookies de anúncio, como o aviso sugere
+    verdade(!q('[role=dialog]') || !q('[data-r="nao"]'), "o aviso de cookies deveria fechar");
+  }],
+  ["Ir para Cantos pelo menu e ver a lista em ordem da missa", async () => {
+    await aba("/cantos");
+    await ate(() => qa("#lista .item").length >= 1, 4000, "lista de cantos");
+    await escolher(q("#filtro-tempo"), "");
+    await ate(() => qa("#lista .item").length >= 8, 4000, "8 cantos");
+    const ordemLit = ["Entrada", "Ato penitencial", "Glória", "Salmo", "Aclamação", "Ofertório", "Santo", "Cordeiro", "Comunhão", "Ação de graças", "Final"];
+    const grupos = qa("#lista .grupo-titulo").map(h => h.textContent);
+    const idx = grupos.map(g => ordemLit.indexOf(g));
+    verdade(idx.every((v, i) => v >= 0 && (i === 0 || v > idx[i - 1])), "grupos fora da ordem litúrgica: " + grupos.join(", "));
+  }],
+  ["Filtrar por momento (Comunhão)", async () => {
+    await escolher(q("#filtro-momento"), "comunhao");
+    const nomes = qa("#lista .item b").map(b => b.textContent);
+    verdade(nomes.length === 2 && nomes.some(n => n.startsWith("Pão da vida")), "comunhão deveria ter 2 cantos: " + nomes.join(", "));
+    await escolher(q("#filtro-momento"), "");
+  }],
+  ["Buscar sem acento ('gloria') e uma busca sem resultado", async () => {
+    await digitar(q("#busca"), "gloria");
+    igual(qa("#lista .item").length, 1, "resultados de 'gloria'");
+    await digitar(q("#busca"), "zzzz");
+    verdade(/Nenhum canto/.test(q("#lista").textContent), "deveria avisar que não achou");
+    await digitar(q("#busca"), "");
+  }],
+  ["Filtrar por tempo litúrgico (Advento)", async () => {
+    await escolher(q("#filtro-tempo"), "advento");
+    const nomes = qa("#lista .item b").map(b => b.textContent);
+    verdade(nomes.some(n => n.startsWith("Vem, Senhor")) && !nomes.some(n => n.startsWith("Glória a Deus")), "filtro de Advento errado: " + nomes.join(", "));
+  }],
+  ["Cadastrar canto: link inválido é recusado", async () => {
+    await tocar(q("details.novo summary"));
+    const f = q("#form-canto");
+    await digitar(f.titulo, "Canto de teste");
+    await digitar(f.link, "https://exemplo.com/qualquer");
+    await tocar(q("[name=momento][value=final]").closest("label"));
+    await tocar(f.querySelector("button[type=submit]"));
+    verdade(/Cifra Club/.test(msg()), "deveria recusar link que não é do Cifra Club: " + msg());
+  }],
+  ["Cadastrar canto: link do Cifra Club é aceito e aparece na lista", async () => {
+    const f = q("#form-canto");
+    await digitar(f.link, "https://www.cifraclub.com.br/artista-teste/canto-de-teste/?utm=x");
+    await tocar(f.querySelector("button[type=submit]"));
+    await ate(() => /Canto salvo/.test(msg()), 3000, "mensagem Canto salvo!");
+    await escolher(q("#filtro-tempo"), "");
+    await ate(() => qa("#lista .item b").some(b => b.textContent.startsWith("Canto de teste")), 3000, "canto novo na lista");
+  }],
+  ["Cadastrar o mesmo link de novo: recusa como repetido", async () => {
+    const f = q("#form-canto");
+    await digitar(f.titulo, "Outra vez");
+    await digitar(f.link, "https://www.cifraclub.com.br/artista-teste/canto-de-teste/");
+    await tocar(q("[name=momento][value=final]").closest("label"));
+    await tocar(f.querySelector("button[type=submit]"));
+    await ate(() => /já está cadastrado/.test(msg()), 3000, "aviso de repetido");
+  }],
+  ["Montar: abre com o próximo domingo e sem Glória no Advento", async () => {
+    await aba("/montar");
+    await ate(() => qa("#momentos .momento:not(.adicionar)").length > 0, 4000, "momentos");
+    const f = q("#form-missa"), d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7);
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    igual(f.data.value, iso, "data inicial");
+    window.__tempo0 = q("#m-eyebrow").textContent;
+    const nomes = qa(".mom-nome").map(n => n.textContent);
+    window.__temGloria0 = nomes.includes("Glória"); // depende do tempo de hoje; o passo seguinte confere os dois lados
+    verdade(nomes.includes("Entrada") && nomes.includes("Comunhão"), "faltam momentos: " + nomes.join(", "));
+  }],
+  ["Montar: mudar a data recalcula o tempo e o Glória (Tempo Comum x Quaresma)", async () => {
+    const f = q("#form-missa");
+    await digitar(f.data, "2027-07-04"); // Tempo Comum
+    await ate(() => /Tempo Comum/.test(q("#m-eyebrow").textContent), 2000, "Tempo Comum");
+    verdade(qa(".mom-nome").some(n => n.textContent === "Glória"), "Glória deveria aparecer no Tempo Comum");
+    await digitar(f.data, "2027-03-14"); // Quaresma
+    await ate(() => /Quaresma/.test(q("#m-eyebrow").textContent), 2000, "Quaresma");
+    verdade(!qa(".mom-nome").some(n => n.textContent === "Glória"), "Glória deveria sumir na Quaresma");
+    verdade(qa(".mom-nome").some(n => /sem Aleluia/.test(n.textContent)), "aclamação deveria ser sem Aleluia na Quaresma");
+    await digitar(f.data, "2027-07-04");
+  }],
+  ["Montar: salvar sem nome e sem cantos mostra aviso", async () => {
+    const f = q("#form-missa");
+    await tocar(q("#salvar-btn"));
+    verdade(/nome/.test(msg()), "deveria pedir o nome: " + msg());
+    await digitar(f.nome, "Maria Teste");
+    await digitar(f.cidade, "Goiânia");
+    await tocar(q("#salvar-btn"));
+    verdade(/ao menos um canto/.test(msg()), "deveria pedir um canto: " + msg());
+  }],
+  ["Montar: escolher cantos, adicionar e remover momento, salvar", async () => {
+    const f = q("#form-missa"), cartao = nome => qa("#momentos .momento").find(m => (q(".mom-nome", m) || {}).textContent === nome);
+    const sel = nome => q("select", cartao(nome));
+    await escolher(sel("Entrada"), qa("option", sel("Entrada")).find(o => /Povo de Deus/.test(o.textContent)).value);
+    await escolher(sel("Glória"), qa("option", sel("Glória")).find(o => /Glória a Deus/.test(o.textContent)).value);
+    await escolher(sel("Comunhão"), qa("option", sel("Comunhão")).find(o => /Pão da vida/.test(o.textContent)).value);
+    await tocar(q('[data-acao="remover"]', cartao("Cordeiro")));
+    verdade(!cartao("Cordeiro"), "o momento Cordeiro deveria ter saído");
+    await digitar(f.ministerio, "Ministério de Música");
+    await tocar(q("#salvar-btn"));
+    await ate(() => /Missa salva/.test(msg()), 3000, "Missa salva!");
+    const campos = qa("#pronta input");
+    verdade(/\/missa\/e2e-/.test(campos[0].value), "link público estranho: " + campos[0].value);
+    verdade(/#\/editar\/e2e-/.test(campos[1].value), "link de edição estranho: " + campos[1].value);
+    verdade(q('#pronta a[href^="https://wa.me/"]'), "falta o botão do WhatsApp");
+    slug = campos[0].value.split("/missa/")[1].replace(/\/$/, ""); linkEdicao = campos[1].value;
+  }],
+  ["Abrir a missa pelo link: um cartão em tela cheia por momento", async () => {
+    await tocar(q('#pronta a[href^="#/missa/"]'));
+    await ate(() => qa(".cartao-m").length, 3000, "cartões do modo missa");
+    D.scrollingElement.scrollTop = 0; await dorme(1500);
+    igual(qa(".cartao-m").length, 3, "cartões");
+    verdade(/Missa de Maria Teste/.test(q("#missa-pub h2").textContent), "título da missa");
+    verdade(/Ministério de Música · Goiânia/.test(q("#missa-pub .sub").textContent), "ministério e cidade");
+    igual(qa(".mom-grande").map(n => n.textContent).join("|"), "Entrada|Glória|Comunhão", "momentos em ordem");
+    verdade(/Tom G/.test(qa(".cartao-m")[0].textContent), "falta o tom no primeiro cartão");
+    qa(".mabrir").forEach(b => { verdade(/^https:\/\/www\.cifraclub\.com\.br\//.test(b.href), "link fora do Cifra Club"); igual(b.target, "_blank", "abre em nova aba"); verdade(b.getBoundingClientRect().height >= 60, "botão pequeno"); });
+    igual(q("#pos-txt").textContent, "1 de 3 · Entrada", "indicador");
+    igual(qa(".bolinhas button").length, 3, "bolinhas");
+    verdade(D.documentElement.scrollWidth <= 375, "rolagem horizontal na página");
+    verdade(!q(".cartoes .anuncio, .cartoes .anuncio-longe"), "anúncio não pode ficar nos cartões");
+  }],
+  ["Modo missa: deslizar para o lado troca de cartão", async () => {
+    const box = q("#cartoes"); await olhar(box);
+    box.scrollTo({ left: box.clientWidth, behavior: "smooth" });
+    await ate(() => /^2 de 3/.test(q("#pos-txt").textContent), 3000, "indicador 2 de 3");
+    igual(q("#pos-txt").textContent, "2 de 3 · Glória", "indicador");
+    await new Promise(r => setTimeout(r, 800)); // espera o deslize terminar
+    box.scrollTo({ left: 0, behavior: "smooth" });
+    await ate(() => /^1 de 3/.test(q("#pos-txt").textContent), 3000, "voltar ao 1º");
+  }],
+  ["Modo missa: abrir a cifra e voltar marca como tocado e avança sozinho", async () => {
+    await tocar(qa(".mabrir")[0]);
+    D.dispatchEvent(new W.Event("visibilitychange")); await dorme(300);
+    await ate(() => /^2 de 3/.test(q("#pos-txt").textContent), 3000, "avançar para o 2º");
+    verdade(qa(".cartao-m")[0].classList.contains("feito"), "o primeiro deveria estar como tocado");
+    igual(JSON.parse(W.localStorage.getItem("msm-tocou-" + slug)).join(), "0", "progresso guardado");
+  }],
+  ["Modo missa: recarregar a página volta para o cartão certo", async () => {
+    W.location.reload(); await new Promise(r => frame.onload = r); W = frame.contentWindow; D = frame.contentDocument;
+    D.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[target=_blank]"); if (a) e.preventDefault(); }, true);
+    await ate(() => q("#pos-txt"), 5000, "modo missa recarregado");
+    igual(q("#pos-txt").textContent, "2 de 3 · Glória", "cartão depois de recarregar");
+    verdade(qa(".cartao-m")[0].classList.contains("feito"), "o tocado deveria continuar marcado");
+    await dorme(1200);
+  }],
+  ["Modo missa: no último cartão marca como tocado e não avança", async () => {
+    qa(".bolinhas button")[2].click(); await ate(() => /^3 de 3/.test(q("#pos-txt").textContent), 3000, "3º cartão"); await dorme(500);
+    await tocar(qa(".mabrir")[2]);
+    D.dispatchEvent(new W.Event("visibilitychange")); await dorme(600);
+    igual(q("#pos-txt").textContent, "3 de 3 · Comunhão", "não deveria avançar");
+    verdade(qa(".cartao-m")[2].classList.contains("feito"), "o último deveria estar como tocado");
+  }],
+  ["Modo missa: Recomeçar limpa as marcas e volta ao primeiro", async () => {
+    await tocar(q("#recomecar"));
+    await ate(() => /^1 de 3/.test(q("#pos-txt").textContent), 3000, "voltar ao 1º");
+    verdade(!qa(".cartao-m.feito").length, "deveria limpar as marcas");
+  }],
+  ["Editar a missa: mudar a cidade e salvar", async () => {
+    await tocar(q('a[href^="#/editar/"]'));
+    await ate(() => q("#form-missa") && q("#form-missa").cidade.value === "Goiânia" && qa("#momentos .momento:not(.adicionar)").length, 4000, "missa carregada para edição");
+    await digitar(q("#form-missa").cidade, "Anápolis");
+    await tocar(q("#salvar-btn"));
+    await ate(() => /Missa atualizada/.test(msg()), 3000, "Missa atualizada!");
+  }],
+  ["Link de edição com chave errada é recusado", async () => {
+    await irPara("#/editar/" + slug + "/chave-errada");
+    await ate(() => q("#form-missa") && qa("#momentos .momento:not(.adicionar)").length, 4000, "tela de edição");
+    await tocar(q("#salvar-btn"));
+    await ate(() => /não vale|Escolha|Falta|Não foi possível/.test(msg()), 3000, "aviso de chave");
+  }],
+  ["Início mostra a missa nova nas últimas missas", async () => {
+    await aba("/");
+    await ate(() => qa("#ultimas .item").some(i => /Maria Teste/.test(i.textContent) && /Anápolis/.test(i.textContent)), 4000, "missa na lista");
+  }],
+  ["Missa que não existe mostra aviso", async () => {
+    await irPara("#/missa/nao-existe");
+    await ate(() => /não encontrada/.test(q("#app").textContent), 3000, "aviso de missa não encontrada");
+  }],
+  ["Final: volta ao modo missa e deixa na tela", async () => {
+    await irPara("#/missa/" + slug);
+    await ate(() => qa(".cartao-m").length === 3, 3000, "cartões do modo missa");
+    D.scrollingElement.scrollTop = 0; await dorme(2500);
+  }]
+];
+
+async function rodar() {
+  $("ir").disabled = true; rapido = $("rapido").checked; $("lista").innerHTML = ""; $("resumo").textContent = "Rodando…";
+  let boas = 0, falhas = 0; window.__resultado = { rodando: true, passos: [] };
+  const itens = PASSOS.map(([nome]) => { const li = document.createElement("li"); li.textContent = nome; $("lista").appendChild(li); return li; });
+  try { await abrirSite(); } catch (e) { itens[0].className = "erro"; itens[0].innerHTML += `<small>${e.message}</small>`; window.__resultado = { rodando: false, boas: 0, falhas: 1, passos: [e.message] }; $("ir").disabled = false; return; }
+  for (let i = 0; i < PASSOS.length; i++) {
+    itens[i].className = "rodando"; itens[i].scrollIntoView({ block: "nearest" });
+    try { await PASSOS[i][1](); itens[i].className = "ok"; itens[i].textContent = "✔ " + PASSOS[i][0]; boas++; window.__resultado.passos.push("ok: " + PASSOS[i][0]); }
+    catch (e) { itens[i].className = "erro"; itens[i].textContent = "✘ " + PASSOS[i][0]; const s = document.createElement("small"); s.textContent = e.message; itens[i].appendChild(s); falhas++; window.__resultado.passos.push("ERRO: " + PASSOS[i][0] + " — " + e.message); }
+    await dorme(300);
+  }
+  $("resumo").textContent = falhas ? `${falhas} falha(s), ${boas} passou(aram)` : `Tudo certo: ${boas} de ${PASSOS.length} passos`;
+  window.__resultado.rodando = false; window.__resultado.boas = boas; window.__resultado.falhas = falhas; $("ir").disabled = false;
+}
+$("ir").onclick = rodar;
+if (/auto=1/.test(location.search)) { $("rapido").checked = /rapido=1/.test(location.search); rodar(); }
+</script>
+</body>
+</html>

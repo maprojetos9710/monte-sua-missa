@@ -60,7 +60,7 @@ const Missa = (function () {
         ${x.canto ? `<button type="button" class="botao sec tirar" data-acao="tirar">Tirar canto escolhido</button>` : ""}</div>`;
     }).join("") + `<div class="momento adicionar"><label>Adicionar momento<select id="novo-momento">${
       momentosDo(tempo).map(m => `<option value="${m}">${esc(nomeMomento(m, tempo))}</option>`).join("")}</select></label>
-      <button type="button" class="botao sec" data-acao="adicionar">Adicionar à missa</button></div>`;
+      <button type="button" class="link-sec" data-acao="adicionar">+ Adicionar</button></div>`;
     const ns = document.getElementById("novo-momento"); if (ns && novoVal) ns.value = novoVal;
   }
 
@@ -184,33 +184,57 @@ const Missa = (function () {
     const chaveT = "msm-tocou-" + slug;
     let chaveEd = ""; try { chaveEd = localStorage.getItem("msm-chave-" + slug) || ""; } catch (e) {}
     let tocou = []; try { tocou = JSON.parse(localStorage.getItem(chaveT)) || []; } catch (e) {}
-    let aberto = null;
+    const chaveP = "msm-pos-" + slug, chaveA = "msm-aberto-" + slug, total = itens.length;
     const corT = { advento: "roxo", quaresma: "roxo", natal: "branco", pascoa: "branco", comum: "verde" }[t] || "verde";
-    el.innerHTML = `<section class="hero leve cor-${corT}"><p class="eyebrow">Modo missa · ${esc(Cantos.TEMPOS[t] || "")}</p><h2>Missa de ${esc(data.nome)}</h2>${quem ? `<p class="sub">${quem}</p>` : ""}</section><div class="modo">` + itens.map((i, n) =>
-      `<a class="mbtn" data-n="${n}" href="${esc(i.cantos.link_cifraclub)}" target="_blank" rel="noopener">
-        <span class="num" aria-hidden="true">${n + 1}</span>
-        <span class="txt"><small>${esc(nomeMomento(i.momento, t))}</small>
-        <b>${esc(i.cantos.titulo)}${i.cantos.tom ? ` · tom ${esc(i.cantos.tom)}` : ""}</b></span><span class="go" aria-hidden="true">↗</span></a>`).join("") +
-      `</div><button class="botao sec" id="recomecar" type="button">Recomeçar</button>${chaveEd ? `<a class="botao sec" href="#/editar/${esc(slug)}/${esc(chaveEd)}">Editar esta missa</a>` : ""}<div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;
+    const nomeN = n => nomeMomento(itens[n].momento, t);
+    el.innerHTML = `<section class="hero leve mini cor-${corT}"><p class="eyebrow">Modo missa · ${esc(Cantos.TEMPOS[t] || "")}</p><h2>Missa de ${esc(data.nome)}</h2>${quem ? `<p class="sub">${quem}</p>` : ""}</section>
+      <div class="cartoes" id="cartoes" role="region" aria-label="Momentos da missa, deslize para o lado">` + itens.map((i, n) =>
+      `<article class="cartao-m" data-n="${n}" aria-label="${esc(nomeN(n))}, ${n + 1} de ${total}">
+        <p class="mom-grande">${esc(nomeN(n))}</p>
+        <p class="canto-nome">${esc(i.cantos.titulo)}</p>
+        ${i.cantos.tom ? `<p class="canto-tom">Tom ${esc(i.cantos.tom)}</p>` : ""}
+        <a class="botao grande mabrir" href="${esc(i.cantos.link_cifraclub)}" target="_blank" rel="noopener">Abrir ↗</a>
+        <p class="ja-tocou" aria-hidden="true">✓ Já tocado</p></article>`).join("") +
+      `</div><div class="indicador"><p id="pos-txt" aria-live="polite"></p><div class="bolinhas">${itens.map((_, n) => `<button type="button" data-n="${n}" aria-label="Ir para ${esc(nomeN(n))}"></button>`).join("")}</div></div>
+      <button class="link-btn recomecar" id="recomecar" type="button">Recomeçar</button>${chaveEd ? ` <a class="link-btn" href="#/editar/${esc(slug)}/${esc(chaveEd)}">Editar esta missa</a>` : ""}<div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;
     Anuncios.ativar();
-    const bt = [...el.querySelectorAll(".mbtn")];
-    const pintar = () => { bt.forEach((b, n) => { b.classList.toggle("feito", tocou.includes(n)); b.classList.toggle("proximo", n === bt.findIndex((_, k) => !tocou.includes(k))); }); };
-    const proximo = () => { const p = bt.find(b => b.classList.contains("proximo")); if (p) p.scrollIntoView({ behavior: "smooth", block: "center" }); };
-    pintar(); proximo();
-    bt.forEach((b, n) => b.addEventListener("click", () => { aberto = n; }));
-    el.querySelector("#recomecar").onclick = () => { tocou = []; aberto = null; localStorage.removeItem(chaveT); pintar(); proximo(); };
-    if (ouvinte) document.removeEventListener("visibilitychange", ouvinte);
-    ouvinte = () => {
-      if (!document.getElementById("missa-pub")) { document.removeEventListener("visibilitychange", ouvinte); if (wake) wake.release().catch(() => {}); return; }
-      if (document.visibilityState !== "visible") return;
-      manterAcesa();
-      if (aberto !== null) {
-        if (!tocou.includes(aberto)) tocou.push(aberto);
-        try { localStorage.setItem(chaveT, JSON.stringify(tocou)); } catch (e) {}
-        aberto = null; pintar(); proximo();
-      }
+    const box = el.querySelector("#cartoes"), cards = [...el.querySelectorAll(".cartao-m")], bolas = [...el.querySelectorAll(".bolinhas button")];
+    let atual = 0;
+    const pintar = () => {
+      cards.forEach((c, n) => c.classList.toggle("feito", tocou.includes(n)));
+      bolas.forEach((b, n) => { b.classList.toggle("feito", tocou.includes(n)); b.classList.toggle("atual", n === atual); if (n === atual) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); });
+      el.querySelector("#pos-txt").textContent = `${atual + 1} de ${total} · ${nomeN(atual)}`;
     };
-    document.addEventListener("visibilitychange", ouvinte);
+    const irPara = (n, suave) => { atual = Math.max(0, Math.min(total - 1, n)); box.scrollTo({ left: atual * box.clientWidth, behavior: suave ? "smooth" : "instant" }); pintar(); try { localStorage.setItem(chaveP, atual); } catch (e) {} };
+    let espera = 0;
+    box.addEventListener("scroll", () => { clearTimeout(espera); espera = setTimeout(() => {
+      const n = Math.round(box.scrollLeft / box.clientWidth); if (n === atual || n < 0 || n >= total) return;
+      atual = n; pintar(); try { localStorage.setItem(chaveP, atual); } catch (e) {} }, 100); });
+    bolas.forEach(b => b.onclick = () => irPara(+b.dataset.n, true));
+    // abrir a cifra: guarda qual cartão foi aberto; ao voltar para o site, marca como tocado e avança
+    box.addEventListener("click", e => { const a = e.target.closest(".mabrir"); if (!a) return;
+      try { localStorage.setItem(chaveA, JSON.stringify({ n: +a.closest(".cartao-m").dataset.n, t: Date.now() })); } catch (x) {} });
+    const concluir = () => {
+      let p = null; try { p = JSON.parse(localStorage.getItem(chaveA)); } catch (e) {}
+      if (!p || typeof p.n !== "number") return;
+      try { localStorage.removeItem(chaveA); } catch (e) {}
+      if (Date.now() - p.t > 2 * 3600e3 || p.n >= total) return;
+      if (!tocou.includes(p.n)) tocou.push(p.n);
+      try { localStorage.setItem(chaveT, JSON.stringify(tocou)); } catch (e) {}
+      pintar();
+      if (p.n < total - 1) irPara(p.n + 1, true); // no último cartão não avança
+    };
+    el.querySelector("#recomecar").onclick = () => { tocou = []; try { localStorage.removeItem(chaveT); localStorage.removeItem(chaveA); } catch (e) {} irPara(0, true); };
+    let ini = 0; try { ini = parseInt(localStorage.getItem(chaveP), 10) || 0; } catch (e) {}
+    irPara(ini, false); concluir();
+    if (ouvinte) { document.removeEventListener("visibilitychange", ouvinte); removeEventListener("pageshow", ouvinte); }
+    ouvinte = () => {
+      if (!document.getElementById("missa-pub")) { document.removeEventListener("visibilitychange", ouvinte); removeEventListener("pageshow", ouvinte); if (wake) wake.release().catch(() => {}); return; }
+      if (document.visibilityState !== "visible") return;
+      manterAcesa(); concluir();
+    };
+    document.addEventListener("visibilitychange", ouvinte); addEventListener("pageshow", ouvinte);
+    addEventListener("resize", () => { if (document.getElementById("cartoes") === box) box.scrollTo({ left: atual * box.clientWidth, behavior: "instant" }); });
     manterAcesa();
   }
   return { montar, editar, ver };
