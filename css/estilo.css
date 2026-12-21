@@ -83,6 +83,9 @@ legend{font-size:1rem;font-weight:700;color:var(--cor-escura);margin-bottom:8px;
 .mom-grande{font:700 1.05rem var(--sans);text-transform:uppercase;letter-spacing:.14em;color:var(--ouro-texto)}
 .canto-nome{font:700 2rem/1.2 var(--serifa);color:var(--cor-escura);overflow-wrap:anywhere}
 .canto-tom{font:600 1.2rem var(--sans);color:var(--suave)}
+.mbotoes{display:flex;gap:10px;margin-top:18px}.mbotoes .mabrir.botao{flex:1;margin:0!important;min-width:0}
+.item .links{display:flex;gap:8px;flex:none}.redondo.letra{background:var(--cor-clara);color:var(--cor-escura);box-shadow:inset 0 0 0 1px var(--ouro);font-size:.95rem;font-weight:700}
+.busca-site{display:flex;gap:8px;margin-bottom:12px}.busca-site select{flex:1;min-width:0}.busca-site .botao{flex:none;margin:0;width:auto;padding-inline:16px}.dica{color:var(--suave);font-size:.85rem;margin:0 0 12px}
 .cartao-m a.mabrir.botao{margin-top:18px;display:flex;align-items:center;justify-content:center;min-height:76px;font-size:1.35rem;text-decoration:none}
 .ja-tocou{visibility:hidden;color:var(--cor);font-weight:700}
 .cartao-m.feito .ja-tocou{visibility:visible}
@@ -220,3 +223,5 @@ button.item{width:100%;font:inherit;text-align:left;cursor:pointer}
 .minha .acoes[hidden]{display:none}
 .minha .acoes .botao{margin:0}.minha .acoes .link-btn{align-self:center}
 #minhas .botao.grande{margin-bottom:12px}
+.login-dlg{border:0;border-radius:18px;padding:20px;width:min(92vw,360px);background:var(--papel);color:inherit}.login-dlg::backdrop{background:rgba(0,0,0,.45)}
+.login-form{display:flex;flex-direction:column;gap:6px}.login-form h2{margin:0}.login-form .botao{margin-bottom:6px}

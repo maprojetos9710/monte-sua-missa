@@ -34,13 +34,13 @@ async function carregarInicio() {
     // fim de semana litúrgico: desde o sábado mais recente
     const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 1) % 7));
     const ini = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    const { data: mc, error: e2 } = await db.from("missa_cantos").select("momento,cantos(titulo,link_cifraclub),missas!inner(data)").gte("missas.data", ini);
+    const { data: mc, error: e2 } = await db.from("missa_cantos").select("momento,cantos(titulo,link_cifraclub,link_letra),missas!inner(data)").gte("missas.data", ini);
     if (e2) throw e2;
     const cont = {};
-    mc.forEach(x => { if (!x.cantos) return; const k = x.momento, c = (cont[k] = cont[k] || {}); const id = x.cantos.link_cifraclub; (c[id] = c[id] || { ...x.cantos, n: 0 }).n++; });
+    mc.forEach(x => { if (!x.cantos) return; const k = x.momento, c = (cont[k] = cont[k] || {}); const id = x.cantos.link_cifraclub || x.cantos.link_letra; (c[id] = c[id] || { ...x.cantos, n: 0 }).n++; });
     const M = Cantos.MOMENTOS, html = Object.keys(M).filter(k => cont[k]).map(k => {
       const top = Object.values(cont[k]).sort((a, b) => b.n - a.n)[0];
-      return `<div class="item"><span class="info"><small class="rotulo">${esc(M[k])}</small><b>${esc(top.titulo)}</b><small>usado ${top.n}×</small></span><a class="redondo" href="${esc(top.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(top.titulo)}">↗</a></div>`;
+      return `<div class="item"><span class="info"><small class="rotulo">${esc(M[k])}</small><b>${esc(top.titulo)}</b><small>usado ${top.n}×</small></span><a class="redondo" href="${esc(top.link_cifraclub || top.link_letra)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(top.titulo)}">↗</a></div>`;
     }).join("");
     if (t) t.innerHTML = html || '<p class="vazio">Ainda sem missas neste fim de semana.</p>';
   } catch (e) { if (u) u.innerHTML = "<p>Não foi possível carregar agora.</p>"; if (t) t.innerHTML = ""; }

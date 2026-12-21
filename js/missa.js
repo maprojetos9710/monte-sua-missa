@@ -164,7 +164,7 @@ const Missa = (function () {
     const chave = "msm-missa-" + slug;
     if (db && navigator.onLine !== false) {
       const { data, error } = await db.from("missas")
-        .select("nome,grupo,ministerio,cidade,data,tempo_liturgico,missa_cantos(momento,ordem,cantos(titulo,autor,tom,link_cifraclub))")
+        .select("nome,grupo,ministerio,cidade,data,tempo_liturgico,missa_cantos(momento,ordem,cantos(titulo,autor,tom,link_cifraclub,link_letra))")
         .eq("slug", slug).maybeSingle();
       if (data) { try { localStorage.setItem(chave, JSON.stringify(data)); } catch (e) {} return data; }
       if (!error) return null;
@@ -193,7 +193,8 @@ const Missa = (function () {
         <p class="mom-grande">${esc(nomeN(n))}</p>
         <p class="canto-nome">${esc(i.cantos.titulo)}</p>
         ${i.cantos.tom ? `<p class="canto-tom">Tom ${esc(i.cantos.tom)}</p>` : ""}
-        <a class="botao grande mabrir" href="${esc(i.cantos.link_cifraclub)}" target="_blank" rel="noopener">Abrir ↗</a>
+        <div class="mbotoes">${[["link_cifraclub", "Cifra"], ["link_letra", "Letra"]].filter(([k]) => i.cantos[k]).map(([k, nome], _, l) =>
+          `<a class="botao grande mabrir${k === "link_letra" ? " sec" : ""}" href="${esc(i.cantos[k])}" target="_blank" rel="noopener">${l.length > 1 ? nome : "Abrir " + nome.toLowerCase()} ↗</a>`).join("")}</div>
         <p class="ja-tocou" aria-hidden="true">✓ Já tocado</p></article>`).join("") +
       `</div><div class="indicador"><p id="pos-txt" aria-live="polite"></p><div class="bolinhas">${itens.map((_, n) => `<button type="button" data-n="${n}" aria-label="Ir para ${esc(nomeN(n))}"></button>`).join("")}</div></div>
       <button class="link-btn recomecar" id="recomecar" type="button">Recomeçar</button>${chaveEd ? ` <a class="link-btn" href="#/editar/${esc(slug)}/${esc(chaveEd)}">Editar esta missa</a>` : ""}<div class="anuncio-longe">${Anuncios.slot("missa")}</div>`;

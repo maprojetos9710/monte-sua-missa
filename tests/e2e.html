@@ -202,6 +202,22 @@ const PASSOS = [
     await tocar(f.querySelector("button[type=submit]"));
     await ate(() => /já está cadastrado/.test(msg()), 3000, "aviso de repetido");
   }],
+  ["Cifra e letra de sites diferentes: site não aceito é recusado, aceitos viram dois botões", async () => {
+    const f = q("#form-canto");
+    await digitar(f.titulo, "Canto com letra");
+    await digitar(f.link, "https://www.cifras.com.br/cifra/artista/canto-com-letra");
+    await digitar(f.letra, "https://exemplo.com/artista/letra");
+    await tocar(f.querySelector("button[type=submit]"));
+    verdade(/letra precisa ser de um site aceito/.test(msg()), "deveria recusar letra de site fora da lista: " + msg());
+    await digitar(f.letra, "https://www.letras.mus.br/artista/canto-com-letra/?x=1");
+    if (!q("[name=momento][value=final]").checked) await tocar(q("[name=momento][value=final]").closest("label"));
+    await tocar(f.querySelector("button[type=submit]"));
+    await ate(() => /Canto salvo/.test(msg()), 3000, "mensagem Canto salvo!");
+    await ate(() => qa("#lista .item").some(i => /Canto com letra/.test(i.textContent) && i.querySelector("a.letra")), 3000, "botão de letra na lista");
+    const it = qa("#lista .item").find(i => /Canto com letra/.test(i.textContent));
+    verdade(/cifras\.com\.br/.test(it.querySelector("a.redondo:not(.letra)").href) && /letras\.mus\.br\/artista\/canto-com-letra\/$/.test(it.querySelector("a.letra").href), "links da cifra e da letra");
+    await tocar(q("#buscar-letra"));
+  }],
   ["Montar: abre com o próximo domingo e sem Glória no Advento", async () => {
     await aba("/minhas");
     await ate(() => q("#minhas .botao.grande"), 3000, "tela Minha missa");

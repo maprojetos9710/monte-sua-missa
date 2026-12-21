@@ -100,12 +100,12 @@ const dataBR = s => dataDe(s).toLocaleDateString("pt-BR");
     const corpo = `<section class="hero leve cor-${i.cor}"><p class="eyebrow">${esc(i.tempoNome)} · Ano ${i.anoDomingo} · ${dataBR(m.data)}</p>
 <h2>${esc(titulo)}</h2><p class="sub">Missa montada por <b>${esc(m.nome)}</b>${quem ? " · " + esc(quem) : ""}</p></section>
 <div class="itens">
-${itens.map(x => { const c = cantoPorId.get(x.canto_id); return `<div class="item"><span class="info"><small class="rotulo">${esc(MOMENTOS[x.momento] || x.momento)}</small><b>${esc(c.titulo)}${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}</b><small><a href="../../canto/${c.slug}/">Sobre o canto</a></small></span><a class="redondo" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener" aria-label="Abrir cifra de ${esc(c.titulo)}">↗</a></div>`; }).join("\n")}
+${itens.map(x => { const c = cantoPorId.get(x.canto_id); return `<div class="item"><span class="info"><small class="rotulo">${esc(MOMENTOS[x.momento] || x.momento)}</small><b>${esc(c.titulo)}${c.tom ? ` <span class="tom">${esc(c.tom)}</span>` : ""}</b><small><a href="../../canto/${c.slug}/">Sobre o canto</a></small></span><a class="redondo" href="${esc(c.link_cifraclub || c.link_letra)}" target="_blank" rel="noopener" aria-label="Abrir ${c.link_cifraclub ? "cifra" : "letra"} de ${esc(c.titulo)}">↗</a></div>`; }).join("\n")}
 </div>`;
     const caminho = `/missa/${m.slug}/`;
     gravar("missa/" + m.slug, pagina({ titulo, descricao: desc, caminho, profundidade: 2, corpo,
       schema: { "@context": "https://schema.org", "@type": "ItemList", name: titulo, description: desc, url: SITE + caminho,
-        itemListElement: itens.map((x, n) => { const c = cantoPorId.get(x.canto_id); return { "@type": "ListItem", position: n + 1, name: `${MOMENTOS[x.momento] || x.momento}: ${c.titulo}`, url: c.link_cifraclub }; }) } }));
+        itemListElement: itens.map((x, n) => { const c = cantoPorId.get(x.canto_id); return { "@type": "ListItem", position: n + 1, name: `${MOMENTOS[x.momento] || x.momento}: ${c.titulo}`, url: c.link_cifraclub || c.link_letra }; }) } }));
     urls.push({ loc: SITE + caminho, mod: m.data });
   }
 
@@ -115,14 +115,15 @@ ${itens.map(x => { const c = cantoPorId.get(x.canto_id); return `<div class="ite
       .filter((m, n, a) => a.indexOf(m) === n).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 20);
     const momentos = (c.momentos || []).map(k => MOMENTOS[k] || k), tempos = (c.tempos || []).map(k => TEMPOS[k] || k);
     const titulo = `${c.titulo}${c.autor ? " – " + c.autor : ""}: cifra e momento da missa`;
-    const desc = `${c.titulo}${c.autor ? ", de " + c.autor : ""}. Canto católico para ${momentos.join(", ") || "a missa"}${tempos.length ? " (" + tempos.join(", ") + ")" : ""}. Abra a cifra no Cifra Club.`;
+    const desc = `${c.titulo}${c.autor ? ", de " + c.autor : ""}. Canto católico para ${momentos.join(", ") || "a missa"}${tempos.length ? " (" + tempos.join(", ") + ")" : ""}. Abra a cifra e a letra.`;
     const corpo = `<section class="hero leve"><p class="eyebrow">${esc(momentos.join(" · ") || "Canto")}</p><h2>${esc(c.titulo)}</h2>${c.autor ? `<p class="sub">${esc(c.autor)}</p>` : ""}</section>
 <div class="cartao"><ul class="leituras"><li><span>Momentos</span><b>${esc(momentos.join(", ") || "—")}</b></li><li><span>Tempos</span><b>${esc(tempos.join(", ") || "—")}</b></li>${c.tom ? `<li><span>Tom</span><b>${esc(c.tom)}</b></li>` : ""}</ul></div>
-<a class="botao grande" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener">Abrir cifra no Cifra Club</a>
+${c.link_cifraclub ? `<a class="botao grande" href="${esc(c.link_cifraclub)}" target="_blank" rel="noopener">Abrir cifra</a>` : ""}
+${c.link_letra ? `<a class="botao grande sec" href="${esc(c.link_letra)}" target="_blank" rel="noopener">Abrir letra</a>` : ""}
 ${usos.length ? `<div class="secao"><h2>Missas que usaram este canto</h2></div><div class="itens">${usos.map(m => { const p = String(m.data).split("-"); return `<a class="item" href="../../missa/${m.slug}/"><span class="data">${+p[2]}<small>${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][p[1] - 1]}</small></span><span class="info"><b>${esc(m.nome)}</b><small>${esc([m.ministerio || m.grupo, m.cidade].filter(Boolean).join(" · "))}</small></span><span class="seta" aria-hidden="true">›</span></a>`; }).join("")}</div>` : ""}`;
     const caminho = `/canto/${c.slug}/`;
     gravar("canto/" + c.slug, pagina({ titulo, descricao: desc, caminho, profundidade: 2, corpo,
-      schema: { "@context": "https://schema.org", "@type": "MusicComposition", name: c.titulo, ...(c.autor ? { composer: { "@type": "Person", name: c.autor } } : {}), url: SITE + caminho, sameAs: c.link_cifraclub } }));
+      schema: { "@context": "https://schema.org", "@type": "MusicComposition", name: c.titulo, ...(c.autor ? { composer: { "@type": "Person", name: c.autor } } : {}), url: SITE + caminho, sameAs: [c.link_cifraclub, c.link_letra].filter(Boolean) } }));
     urls.push({ loc: SITE + caminho, mod: String(c.criado_em).slice(0, 10) });
   }
 
